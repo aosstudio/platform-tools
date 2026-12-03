@@ -45,7 +45,8 @@ export PATH="$work/tools/go/bin:$JAVA_HOME/bin:$PATH"
 export GOCACHE="$work/go-cache" GOPATH="$work/gopath" GOPROXY=off GOTOOLCHAIN=local GOWORK=off GOAMD64=v1 CGO_ENABLED=0
 (
     cd "$source_dir/build/soong"
-    go build -trimpath -o "$work/tools/symbol_inject" ./symbol_inject/cmd
+    # The extracted Soong snapshot has no VCS metadata of its own.
+    go build -buildvcs=false -trimpath -o "$work/tools/symbol_inject" ./symbol_inject/cmd
 )
 mkdir "$work/release"
 (
