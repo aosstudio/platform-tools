@@ -177,7 +177,10 @@ target_link_libraries(adb PRIVATE
     adb_protos adb_openscreen adb_mdns_rust adb_usb adb_brotli adb_zstd adb_lz4
     androidfw ssl crypto Threads::Threads dl m resolv
 )
-set_target_properties(adb PROPERTIES INSTALL_RPATH "$ORIGIN/lib64")
+set_target_properties(adb PROPERTIES
+    BUILD_RPATH_USE_ORIGIN TRUE
+    INSTALL_RPATH "$ORIGIN/lib64"
+)
 
 set(sparse_root "${system}/core/libsparse")
 add_library(sparse STATIC

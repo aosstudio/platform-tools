@@ -30,7 +30,7 @@ awk '
 "$metalava" --no-color --jdk-home "$JAVA_HOME" --exclude-all-annotations \
     "$agent/log-api.txt" --stubs "$agent/stubs"
 "$JAVA_HOME/bin/javac" --release 8 -d "$agent/stub-classes" "$agent/stubs/android/util/Log.java"
-"$JAVA_HOME/bin/jar" --create --file "$agent/log-api.jar" -C "$agent/stub-classes" .
+"$JAVA_HOME/bin/jar" --create --date="$ARCHIVE_DATE" --file "$agent/log-api.jar" -C "$agent/stub-classes" .
 
 "$protoc" -I "$adb/fastdeploy/proto" --java_out="lite:$agent/java" "$adb/fastdeploy/proto/ApkEntry.proto"
 sed -n '/name: "libprotobuf-java-lite"/,/java_version:/p' "$protobuf/Android.bp" |
@@ -38,10 +38,10 @@ sed -n '/name: "libprotobuf-java-lite"/,/java_version:/p' "$protobuf/Android.bp"
 find "$adb/fastdeploy/deployagent/src" "$agent/java" -name '*.java' | sort >> "$agent/java-sources.txt"
 sed -i 's/.*/"&"/' "$agent/java-sources.txt"
 "$JAVA_HOME/bin/javac" -source 8 -target 8 -cp "$agent/log-api.jar" -d "$agent/classes" "@$agent/java-sources.txt"
-"$JAVA_HOME/bin/jar" --create --file "$agent/agent-classes.jar" -C "$agent/classes" .
+"$JAVA_HOME/bin/jar" --create --date="$ARCHIVE_DATE" --file "$agent/agent-classes.jar" -C "$agent/classes" .
 "$JAVA_HOME/bin/java" -cp "$r8" com.android.tools.r8.D8 --release --min-api 24 \
     --lib "$agent/log-api.jar" --lib "$JAVA_HOME" --output "$agent/dex" "$agent/agent-classes.jar"
-"$JAVA_HOME/bin/jar" --create --no-manifest --date=2026-06-05T00:00:00Z \
+"$JAVA_HOME/bin/jar" --create --no-manifest --date="$ARCHIVE_DATE" \
     --file "$agent/deployagent.jar" -C "$agent/dex" classes.dex
 {
     printf '%s\n' 'unsigned char kDeployAgent[] = {'

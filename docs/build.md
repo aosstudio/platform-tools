@@ -1,8 +1,12 @@
 # Build Platform Tools
 
-The Linux x86-64 build uses Python 3.14, GNU Make, Bash, curl, tar, unzip, xz, xxd, CMake, Clang 21, LLVM 21 and the libc++ 22 development libraries. It also uses the development libraries for zlib, libpng, Expat and ICU. Verification uses `blkid` from util-linux.
+Build on Linux x86-64 in the same digest-pinned Debian 13 `trixie-slim` image as AOSStudio JDK. Install the host tools as root in a clean container. The dependency script installs Clang and LLVM 21 from Debian Backports and Debian's development libraries.
 
 ```sh
+apt-get update
+apt-get install --yes --no-install-recommends ca-certificates curl git make python3 unzip util-linux xxd xz-utils
+git submodule update --init
+bash scripts/install-debian-deps.sh
 make build
 make verify
 ```
@@ -11,7 +15,9 @@ make verify
 
 The [input lock](../locks/inputs.json) records the public source revisions, archive digests, upstream toolchain and published AOSStudio dependencies. The build uses AOSStudio Host Tools for Ninja, the AOSP resource flag configuration and Metalava. It generates the Fast Deploy helper with the AOSStudio JDK, the pinned `android.util.Log` API signature, Protobuf and D8 from the published AOSStudio R8 release. A standalone Cargo build compiles ADB's mDNS bridge from the pinned sources and crate lock. Review new Nightly assets before updating their pinned digests.
 
-The output is `out/dist/aosstudio-platform-tools-37.0.0-linux-x86_64.zip`. Extract it into an SDK root to put the utilities under `platform-tools/`. The ZIP carries upstream notices and exact source locations. The Linux build links libusb dynamically and locates it next to the tools under `lib64/`. The host provides glibc and the GNU C++ runtime used by SQLite's ICU dependency.
+The build targets the x86-64 baseline and remaps temporary paths in the native and Rust builds. The highest glibc symbol version referenced by the verified binaries is `GLIBC_2.38`. Archive timestamps come from the committer timestamp of the locked Android 17.0.0 r1 manifest. [Manifest commit](https://android.googlesource.com/platform/manifest/+/5bc9a7ce1cd78dd53613bbfd0ebf506e1e4adb0f)
+
+The output is `out/dist/aosstudio-platform-tools-37.0.0-x86_64-linux-gnu.zip`. Nightly publishes it as `aosstudio-platform-tools-nightly-37.0.0-x86_64-linux-gnu.zip`. Extract it into an SDK root to put the utilities under `platform-tools/`. The ZIP carries upstream notices and exact source locations. The Linux build links libusb dynamically and locates it next to the tools under `lib64/`. The host provides glibc and the GNU C++ runtime used by SQLite's ICU dependency.
 
 The F2FS entry points support Fastboot's `-S` mode through two separate programs in `libexec/`. The GPL formatter writes a filesystem image, then AOSP's `img2simg -s` converts its allocated ranges into Android sparse format. The scripts in this repository and the source locations in the input lock provide the build instructions and exact corresponding upstream source for F2FS, e2fsprogs and libusb.
 

@@ -5,12 +5,13 @@ source_dir=$1
 work=$2
 package=$3
 jobs=$4
+shift 4
 scripts=$(cd -- "$(dirname -- "$0")" && pwd)
 e2fs="$work/e2fs"
 mkdir "$e2fs" "$work/f2fs"
 (
     cd "$e2fs"
-    "$source_dir/external/e2fsprogs/configure" \
+    CFLAGS="-O2 $*" "$source_dir/external/e2fsprogs/configure" \
         --enable-libblkid --enable-libuuid --disable-nls --disable-uuidd \
         --disable-e2initrd-helper --disable-defrag --disable-fuse2fs
     make -j"$jobs" libs
@@ -22,7 +23,7 @@ install -m 0644 "$source_dir/system/extras/ext4_utils/mke2fs.conf" "$package/mke
 f2fs="$source_dir/external/f2fs-tools"
 cd "$work/f2fs"
 printf '#include "%s"\n#undef HAVE_SPARSE_SPARSE_H\n' "$f2fs/include/android_config.h" > android_config.h
-common=(-O2 -D_GNU_SOURCE -D_FILE_OFFSET_BITS=64 -DWITH_ANDROID
+common=("$@" -O2 -D_GNU_SOURCE -D_FILE_OFFSET_BITS=64 -DWITH_ANDROID
     -DF2FS_MAJOR_VERSION=1 -DF2FS_MINOR_VERSION=16
     -DF2FS_TOOLS_DATE='"2023-04-11"' -DF2FS_TOOLS_VERSION='"1.16.0"'
     -I"$work/f2fs" -I"$f2fs/include" -I"$f2fs/fsck" -I"$f2fs/mkfs" -I"$e2fs/lib"
