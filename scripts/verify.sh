@@ -12,7 +12,8 @@ export ADB_SERVER_SOCKET="localfilesystem:$work/adb.sock" ADB_MDNS=0 ADB_USB=0 A
 unset ANDROID_ADB_SERVER_ADDRESS ANDROID_ADB_SERVER_PORT ADB_VENDOR_KEYS ADB_LOCAL_TRANSPORT_MAX_PORT
 mkdir -p "$HOME"
 trap 'if [[ -S "$work/adb.sock" ]]; then "$bin/adb" kill-server >/dev/null 2>&1 || true; fi; rm -rf -- "$work"' EXIT
-unzip -q "out/dist/aosstudio-platform-tools-$version-linux-x86_64.zip" -d "$work"
+unzip -q "out/dist/aosstudio-platform-tools-$version-$HOST_TRIPLET.zip" -d "$work"
+bash "$root/build-common/scripts/check-x86-64-baseline.sh" "$bin"
 grep -Fx "Pkg.Revision=$version" "$bin/source.properties"
 cmp locks/inputs.json "$bin/source-inputs.json"
 test -s "$bin/licenses/AOSP"
