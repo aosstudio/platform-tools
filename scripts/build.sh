@@ -9,9 +9,27 @@ jobs=${BUILD_JOBS:-8}
 llvm=${LLVM_ROOT:-/usr}
 cache="$root/out/inputs/tool"
 test "$(uname -s)" = Linux
-test "$(uname -m)" = x86_64
-test -f "$llvm/lib/llvm-22/include/c++/v1/vector"
-test -f "$llvm/lib/x86_64-linux-gnu/libc++.a"
+test "$(uname -m)" = "$HOST_ARCH"
+case "$HOST_ARCH" in
+    x86_64) baseline=-march=x86-64 ;;
+    aarch64) baseline=-march=armv8-a ;;
+    *) exit 2 ;;
+esac
+case "$HOST_LIBC" in
+    gnu)
+        cpp_headers="$llvm/lib/llvm-22/include/c++/v1"
+        libdir="$llvm/lib/$HOST_TRIPLET"
+        llvm_ar='llvm-ar-21'
+        ;;
+    musl)
+        cpp_headers="$llvm/include/c++/v1"
+        libdir="$llvm/lib"
+        llvm_ar="$llvm/lib/llvm21/bin/llvm-ar"
+        ;;
+    *) exit 2 ;;
+esac
+test -f "$cpp_headers/vector"
+test -f "$libdir/libc++.a"
 version=$("$python" scripts/inputs.py --version)
 name="aosstudio-platform-tools-$version-$HOST_TRIPLET"
 umask 022
@@ -32,15 +50,18 @@ mkdir -p "$TMPDIR" "$JAVA_HOME" "$source_dir" "$licenses" "$work/generated" \
 
 "$python" scripts/inputs.py --source "$source_dir"
 tar -xzf "$cache/$JDK_ASSET" -C "$JAVA_HOME"
-tar -xzf "$cache/go1.25.4.linux-amd64.tar.gz" -C "$work/tools"
-for archive in "$cache"/aosstudio-aosp-host-tools-*-17.0.0_r1-linux-x86_64.tar.gz; do
-    tar -xzf "$archive" -C "$work/tools"
+tar -xzf "$cache/$GO_ASSET" -C "$work/tools"
+bootstrap="aosstudio-aosp-host-tools-bootstrap-17.0.0_r1-$HOST_TRIPLET"
+generators="aosstudio-aosp-host-tools-generators-17.0.0_r1-$HOST_TRIPLET"
+java_tools="aosstudio-aosp-host-tools-java-17.0.0_r1"
+for archive in "$bootstrap" "$generators" "$java_tools"; do
+    tar -xzf "$cache/$archive.tar.gz" -C "$work/tools"
 done
-bootstrap="$work/tools/aosstudio-aosp-host-tools-bootstrap-17.0.0_r1-linux-x86_64/bin"
-generators="$work/tools/aosstudio-aosp-host-tools-generators-17.0.0_r1-linux-x86_64/bin"
-java_tools="$work/tools/aosstudio-aosp-host-tools-java-17.0.0_r1-linux-x86_64/bin"
+bootstrap="$work/tools/$bootstrap/bin"
+generators="$work/tools/$generators/bin"
+java_tools="$work/tools/$java_tools/bin"
 protoc="$work/tools/protoc"
-install -m 0755 "$cache/protoc-4.33.5-linux-x86_64.exe" "$protoc"
+install -m 0755 "$cache/$PROTOC_ASSET" "$protoc"
 export PATH="$work/tools/go/bin:$JAVA_HOME/bin:$PATH"
 export GOCACHE="$work/go-cache" GOPATH="$work/gopath" GOPROXY=off GOTOOLCHAIN=local GOWORK=off GOAMD64=v1 CGO_ENABLED=0
 (
@@ -61,14 +82,18 @@ bash scripts/deployagent.sh "$source_dir" "$work" "$protoc" "$java_tools/metalav
     "$cache/aosstudio-r8-9.5.29-agp.jar"
 
 for tool in rustc cargo rust-std; do
-    archive="$tool-1.93.0-x86_64-unknown-linux-gnu"
+    archive="$tool-1.93.0-$RUST_TRIPLET"
     tar -xJf "$cache/$archive.tar.xz" -C "$work/tools"
     bash "$work/tools/$archive/install.sh" --prefix="$work/tools/rust" --disable-ldconfig >/dev/null
 done
 export PATH="$work/tools/rust/bin:$PATH"
 export CARGO_HOME="$work/cargo" CARGO_TARGET_DIR="$work/cargo-target"
-export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER="$CC"
-export RUSTFLAGS="--remap-path-prefix=$work=/build -C target-cpu=x86-64"
+cargo_target=${RUST_TRIPLET^^}
+export "CARGO_TARGET_${cargo_target//-/_}_LINKER=$CC"
+export RUSTFLAGS="--remap-path-prefix=$work=/build"
+if [[ $HOST_ARCH == x86_64 ]]; then
+    RUSTFLAGS+=' -C target-cpu=x86-64'
+fi
 "$python" scripts/crates.py "$work/vendor" "$licenses"
 mkdir "$CARGO_HOME"
 cat > "$CARGO_HOME/config.toml" <<EOF_CARGO
@@ -82,17 +107,19 @@ mdns="$source_dir/packages/modules/adb/client/adbmdns"
 cp -- locks/Cargo.toml locks/Cargo.lock "$mdns/"
 cargo build --frozen --release --jobs "$jobs" --manifest-path "$mdns/Cargo.toml"
 
-libdir="$llvm/lib/x86_64-linux-gnu"
 (
     cd "$work/runtime"
     printf 'CREATE libc++.a\nADDLIB %s/libc++.a\nADDLIB %s/libc++abi.a\nADDLIB %s/libunwind.a\nSAVE\nEND\n' \
-        "$libdir" "$libdir" "$libdir" | llvm-ar-21 -M
+        "$libdir" "$libdir" "$libdir" | "$llvm_ar" -M
 )
-native_flags=(-march=x86-64 "-ffile-prefix-map=$work=/build")
+native_flags=("$baseline" "-ffile-prefix-map=$work=/build")
+if [[ $HOST_LIBC == musl ]]; then
+    native_flags+=(-D_LARGEFILE64_SOURCE -DANDROID_HOST_MUSL)
+fi
 cmake -S native -B "$work/native" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF "-DCMAKE_MAKE_PROGRAM=$bootstrap/ninja" \
     "-DCMAKE_C_FLAGS=${native_flags[*]}" \
-    "-DCMAKE_CXX_FLAGS=${native_flags[*]} -stdlib=libc++ -nostdinc++ -isystem \"$llvm/lib/llvm-22/include/c++/v1\"" \
+    "-DCMAKE_CXX_FLAGS=${native_flags[*]} -stdlib=libc++ -nostdinc++ -isystem \"$cpp_headers\"" \
     "-DCMAKE_EXE_LINKER_FLAGS=-L\"$work/runtime\" -static-libstdc++" \
     -DCMAKE_CXX_FLAGS_RELEASE='-O2 -DNDEBUG' \
     "-DAOSP_SOURCE=$source_dir" "-DAOSP_WORK=$work" "-DAOSP_JDK=$JAVA_HOME" "-DAOSP_PROTOC=$protoc"
@@ -113,16 +140,19 @@ for project in external/{abseil-cpp,avb/libavb,boringssl,boringssl/src,brotli,e2
         install -m 0644 "$notice" "$licenses/${project//\//-}-${notice##*/}"
     done
 done
-for notice in "$work/tools/rustc-1.93.0-x86_64-unknown-linux-gnu"/*LICENSE*; do
+for notice in "$work/tools/rustc-1.93.0-$RUST_TRIPLET"/*LICENSE*; do
     install -m 0644 "$notice" "$licenses/Rust-${notice##*/}"
 done
-for library in libc++-22-dev libc++abi-22-dev libunwind-22-dev; do
-    install -m 0644 "$llvm/share/doc/$library/copyright" "$licenses/$library"
-done
-for library in zlib1g-dev libexpat1-dev libpng-dev libicu-dev; do
-    install -m 0644 "/usr/share/doc/$library/copyright" "$licenses/$library"
-done
-install -m 0644 locks/inputs.json "$package/source-inputs.json"
+if [[ $HOST_LIBC == gnu ]]; then
+    for library in libc++-22-dev libc++abi-22-dev libunwind-22-dev; do
+        install -m 0644 "$llvm/share/doc/$library/copyright" "$licenses/$library"
+    done
+    for library in zlib1g-dev libexpat1-dev libpng-dev libicu-dev; do
+        install -m 0644 "/usr/share/doc/$library/copyright" "$licenses/$library"
+    done
+else
+    install -m 0644 "$cache"/alpine-*-LICENSE "$licenses/"
+fi
 printf 'Pkg.UserSrc=false\nPkg.Revision=%s\n' "$version" > "$package/source.properties"
 "$python" scripts/package.py "$work" "$work/$name.zip"
 mv -- "$work/$name.zip" "$root/out/dist/$name.zip"

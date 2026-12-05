@@ -1,10 +1,18 @@
 PYTHON ?= python3
 BUILD_JOBS ?= 8
 LLVM_ROOT ?= /usr
-HOST_TRIPLET := x86_64-linux-gnu
-JDK_ASSET := aosstudio-jdk-21.0.13.1-2-x86_64-linux-gnu.tar.gz
+HOST_ARCH ?= $(shell uname -m)
+HOST_LIBC ?= gnu
+HOST_TRIPLET := $(HOST_ARCH)-linux-$(HOST_LIBC)
+RUST_TRIPLET := $(HOST_ARCH)-unknown-linux-$(HOST_LIBC)
+GO_ARCH := $(if $(filter aarch64,$(HOST_ARCH)),arm64,amd64)
+PROTOC_ARCH := $(if $(filter aarch64,$(HOST_ARCH)),aarch_64,$(HOST_ARCH))
+GO_ASSET := go1.25.4.linux-$(GO_ARCH).tar.gz
+PROTOC_ASSET := protoc-4.33.5-linux-$(PROTOC_ARCH).exe
+JDK_ASSET := aosstudio-jdk-21.0.13.1-2-$(HOST_TRIPLET).tar.gz
 BUILD_COMMON_PYTHON := $(abspath build-common/python)
-export PYTHON BUILD_JOBS LLVM_ROOT HOST_TRIPLET JDK_ASSET
+export PYTHON BUILD_JOBS LLVM_ROOT HOST_ARCH HOST_LIBC HOST_TRIPLET
+export GO_ASSET JDK_ASSET PROTOC_ASSET RUST_TRIPLET
 export PYTHONPATH := $(BUILD_COMMON_PYTHON)$(if $(PYTHONPATH),:$(PYTHONPATH))
 export PYTHONDONTWRITEBYTECODE := 1
 

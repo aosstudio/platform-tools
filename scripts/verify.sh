@@ -13,9 +13,14 @@ unset ANDROID_ADB_SERVER_ADDRESS ANDROID_ADB_SERVER_PORT ADB_VENDOR_KEYS ADB_LOC
 mkdir -p "$HOME"
 trap 'if [[ -S "$work/adb.sock" ]]; then "$bin/adb" kill-server >/dev/null 2>&1 || true; fi; rm -rf -- "$work"' EXIT
 unzip -q "out/dist/aosstudio-platform-tools-$version-$HOST_TRIPLET.zip" -d "$work"
-bash "$root/build-common/scripts/check-x86-64-baseline.sh" "$bin"
+if [[ $HOST_ARCH == x86_64 ]]; then
+    bash "$root/build-common/scripts/check-x86-64-baseline.sh" "$bin"
+else
+    for command in adb fastboot mke2fs sqlite3 etc1tool hprof-conv libexec/{img2simg,make_f2fs,make_f2fs_casefold}; do
+        readelf --file-header "$bin/$command" | grep -E 'Machine:[[:space:]]+AArch64$' >/dev/null
+    done
+fi
 grep -Fx "Pkg.Revision=$version" "$bin/source.properties"
-cmp locks/inputs.json "$bin/source-inputs.json"
 test -s "$bin/licenses/AOSP"
 test -s "$bin/licenses/external-f2fs-tools-COPYING"
 test -s "$bin/licenses/external-libusb-COPYING"
