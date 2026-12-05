@@ -5,9 +5,10 @@ from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 import json
+from os import environ
 from pathlib import Path
 import tarfile
-from typing import TypedDict, cast
+from typing import NotRequired, TypedDict, cast
 
 from build_common.fetch import fetch_verified, sha256_file
 
@@ -20,6 +21,7 @@ class Download(TypedDict):
     url: str
     sha256: str
     license: str
+    hosts: NotRequired[list[str]]
 
 
 class Source(Download):
@@ -80,6 +82,7 @@ def stage_members(
 def prepare(source: Path | None) -> None:
     locked = inputs()
     projects, tools = locked["source"], locked["tool"]
+    host = environ.get("HOST_TRIPLET", "x86_64-linux-gnu")
     # Gitiles can return HTTP 503 when several archive requests arrive together.
     with (
         ThreadPoolExecutor(max_workers=2) as source_pool,
@@ -92,6 +95,7 @@ def prepare(source: Path | None) -> None:
         jobs.extend(
             binary_pool.submit(fetch, "tool", name, entry)
             for name, entry in tools.items()
+            if "hosts" not in entry or host in entry["hosts"]
         )
         for job in jobs:
             job.result()
