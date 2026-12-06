@@ -12,7 +12,7 @@ args=()
 for item in $sets; do
     release=${item#"$prefix"}
     files=("$source_dir"/build/release/aconfig/"$release"/android.content.res/*.textproto)
-    for file in "${files[@]}"; do
+    for file in "${files[@]+"${files[@]}"}"; do
         printf 'value %s\n' "$file"
         args+=(--values "$file")
     done

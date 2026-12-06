@@ -7,13 +7,34 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 include(sources.cmake)
 
 find_package(Threads REQUIRED)
-set(ZLIB_USE_STATIC_LIBS ON)
-set(CMAKE_FIND_LIBRARY_SUFFIXES .a)
-find_package(ZLIB REQUIRED)
-find_package(PNG REQUIRED)
-find_package(EXPAT REQUIRED)
-find_package(ICU REQUIRED COMPONENTS i18n uc data)
-unset(CMAKE_FIND_LIBRARY_SUFFIXES)
+if(APPLE)
+    find_package(ZLIB REQUIRED)
+    find_package(EXPAT REQUIRED)
+    find_library(CORE_FOUNDATION CoreFoundation REQUIRED)
+    find_library(IO_KIT IOKit REQUIRED)
+    find_library(SECURITY Security REQUIRED)
+    find_library(ICU_CORE icucore REQUIRED)
+    set(PNG_SHARED OFF)
+    set(PNG_FRAMEWORK OFF)
+    set(PNG_TESTS OFF)
+    set(PNG_TOOLS OFF)
+    add_subdirectory("${AOSP_WORK}/libpng-1.6.59" libpng-build EXCLUDE_FROM_ALL)
+    add_library(PNG::PNG ALIAS png_static)
+    set(jni_platform darwin)
+    set(dead_strip -Wl,-dead_strip)
+    set(adb_rpath "@loader_path/lib64")
+else()
+    set(ZLIB_USE_STATIC_LIBS ON)
+    set(CMAKE_FIND_LIBRARY_SUFFIXES .a)
+    find_package(ZLIB REQUIRED)
+    find_package(PNG REQUIRED)
+    find_package(EXPAT REQUIRED)
+    find_package(ICU REQUIRED COMPONENTS i18n uc data)
+    unset(CMAKE_FIND_LIBRARY_SUFFIXES)
+    set(jni_platform linux)
+    set(dead_strip -Wl,--gc-sections)
+    set(adb_rpath "$ORIGIN/lib64")
+endif()
 
 set(framework "${AOSP_SOURCE}/frameworks/base")
 set(system "${AOSP_SOURCE}/system")
@@ -45,7 +66,7 @@ include_directories(
     "${external}/fmtlib/include"
     "${external}/googletest/googletest/include"
     "${AOSP_SOURCE}/frameworks/native/include"
-    "${AOSP_JDK}/include" "${AOSP_JDK}/include/linux"
+    "${AOSP_JDK}/include" "${AOSP_JDK}/include/${jni_platform}"
     "${generated}" "${generated}/include"
 )
 add_compile_options(-ffunction-sections -fdata-sections)
@@ -93,13 +114,24 @@ add_executable(host_protoc IMPORTED)
 set_target_properties(host_protoc PROPERTIES IMPORTED_LOCATION "${AOSP_PROTOC}")
 add_library(adb_mdns_rust STATIC IMPORTED)
 set_target_properties(adb_mdns_rust PROPERTIES
-    IMPORTED_LOCATION "${AOSP_WORK}/cargo-target/release/libadbmdns_bridge.a")
+    IMPORTED_LOCATION "${ADB_MDNS_ARCHIVE}")
 
 add_library(adb_openscreen STATIC ${OPENSCREEN_SOURCES} ${OPENSCREEN_ABSEIL_SOURCES})
 target_include_directories(adb_openscreen PRIVATE "${openscreen}" "${openscreen}/third_party/abseil/src")
 target_compile_options(adb_openscreen PRIVATE -fno-strict-aliasing -fno-exceptions)
 target_compile_definitions(adb_openscreen PRIVATE _DEBUG)
+if(APPLE)
+    target_compile_definitions(adb_openscreen PRIVATE __APPLE_USE_RFC_3542)
+endif()
 
+if(APPLE)
+    set(libusb_backend "${libusb}/libusb/os/darwin_usb.c")
+    set(libusb_headers "${libusb}/darwin")
+else()
+    set(libusb_backend "${libusb}/libusb/os/linux_usbfs.c")
+    set(libusb_netlink "${libusb}/libusb/os/linux_netlink.c")
+    set(libusb_headers "${libusb}/linux")
+endif()
 add_library(adb_usb SHARED
     "${libusb}/libusb/core.c"
     "${libusb}/libusb/descriptor.c"
@@ -108,15 +140,23 @@ add_library(adb_usb SHARED
     "${libusb}/libusb/sync.c"
     "${libusb}/libusb/strerror.c"
     "${libusb}/libusb/os/events_posix.c"
-    "${libusb}/libusb/os/linux_usbfs.c"
+    "${libusb_backend}"
     "${libusb}/libusb/os/threads_posix.c"
-    "${libusb}/libusb/os/linux_netlink.c"
+    ${libusb_netlink}
 )
 set_target_properties(adb_usb PROPERTIES OUTPUT_NAME usb-1.0 SOVERSION 0)
-target_include_directories(adb_usb PRIVATE "${libusb}/linux" "${libusb}/libusb" "${libusb}/libusb/os")
+target_include_directories(adb_usb PRIVATE "${libusb_headers}" "${libusb}/libusb" "${libusb}/libusb/os")
 target_include_directories(adb_usb PUBLIC "${libusb}/include")
 target_compile_definitions(adb_usb PRIVATE ENABLE_LOGGING=1)
 target_link_libraries(adb_usb PRIVATE Threads::Threads)
+if(APPLE)
+    set_target_properties(adb_usb PROPERTIES
+        INSTALL_NAME_DIR "@rpath"
+        BUILD_WITH_INSTALL_NAME_DIR TRUE
+        LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/lib64"
+    )
+    target_link_libraries(adb_usb PRIVATE "${CORE_FOUNDATION}" "${IO_KIT}" "${SECURITY}" objc)
+endif()
 
 file(GLOB brotli CONFIGURE_DEPENDS
     "${external}/brotli/c/common/*.c" "${external}/brotli/c/dec/*.c" "${external}/brotli/c/enc/*.c")
@@ -172,15 +212,21 @@ target_compile_definitions(adb PRIVATE
     ANDROID_DEBUGGABLE=0
 )
 target_compile_options(adb PRIVATE -fno-exceptions)
-target_link_options(adb PRIVATE -Wl,--gc-sections)
+target_link_options(adb PRIVATE ${dead_strip})
 target_link_libraries(adb PRIVATE
     adb_protos adb_openscreen adb_mdns_rust adb_usb adb_brotli adb_zstd adb_lz4
-    androidfw ssl crypto Threads::Threads dl m resolv
+    androidfw ssl crypto Threads::Threads ${CMAKE_DL_LIBS} m resolv
 )
 set_target_properties(adb PROPERTIES
     BUILD_RPATH_USE_ORIGIN TRUE
-    INSTALL_RPATH "$ORIGIN/lib64"
+    INSTALL_RPATH "${adb_rpath}"
 )
+if(APPLE)
+    # Set the relative runpath before the linker computes the Mach-O UUID.
+    set_target_properties(adb PROPERTIES BUILD_WITH_INSTALL_RPATH TRUE)
+    target_compile_definitions(adb PRIVATE __APPLE_USE_RFC_3542)
+    target_link_libraries(adb PRIVATE "${CORE_FOUNDATION}" "${IO_KIT}" "${SECURITY}" objc)
+endif()
 
 set(sparse_root "${system}/core/libsparse")
 add_library(sparse STATIC
@@ -215,8 +261,11 @@ foreach(source IN LISTS FASTBOOT_SOURCES)
     endif()
 endforeach()
 target_compile_options(fastboot PRIVATE -fno-strict-aliasing)
-target_link_options(fastboot PRIVATE -Wl,--gc-sections)
-target_link_libraries(fastboot PRIVATE sparse adb_lz4 crypto dl)
+target_link_options(fastboot PRIVATE ${dead_strip})
+target_link_libraries(fastboot PRIVATE sparse adb_lz4 crypto ${CMAKE_DL_LIBS})
+if(APPLE)
+    target_link_libraries(fastboot PRIVATE "${CORE_FOUNDATION}" "${IO_KIT}")
+endif()
 
 add_executable(etc1tool
     "${AOSP_SOURCE}/development/tools/etc1tool/etc1tool.cpp"
@@ -229,6 +278,9 @@ add_executable(hprof-conv "${AOSP_SOURCE}/dalvik/tools/hprof-conv/HprofConv.c")
 set(sqlite_dist "${external}/sqlite/dist/sqlite-autoconf-3500600")
 set(sqlite_android "${external}/sqlite/android")
 file(STRINGS "${CMAKE_CURRENT_LIST_DIR}/sqlite-flags.txt" sqlite_flags)
+if(APPLE)
+    list(REMOVE_ITEM sqlite_flags "-DHAVE_POSIX_FALLOCATE=1")
+endif()
 add_executable(sqlite3
     "${sqlite_dist}/sqlite3.c" "${sqlite_dist}/shell.c"
     "${sqlite_android}/PhoneNumberUtils.cpp"
@@ -241,7 +293,14 @@ set_source_files_properties("${sqlite_dist}/sqlite3.c" PROPERTIES
 target_compile_options(sqlite3 PRIVATE ${sqlite_flags} -Qunused-arguments)
 target_compile_definitions(sqlite3 PRIVATE SQLITE_ENABLE_ICU)
 target_include_directories(sqlite3 PRIVATE "${sqlite_dist}" "${sqlite_android}")
-target_link_libraries(sqlite3 PRIVATE android_host ICU::i18n ICU::uc ICU::data "-Wl,-lstdc++" dl m)
+if(APPLE)
+    target_compile_definitions(sqlite3 PRIVATE U_DISABLE_RENAMING=1)
+    target_include_directories(sqlite3 PRIVATE
+        "${AOSP_WORK}/icu/source/common" "${AOSP_WORK}/icu/source/i18n")
+    target_link_libraries(sqlite3 PRIVATE android_host "${ICU_CORE}" m)
+else()
+    target_link_libraries(sqlite3 PRIVATE android_host ICU::i18n ICU::uc ICU::data "-Wl,-lstdc++" dl m)
+endif()
 install(TARGETS adb fastboot etc1tool hprof-conv sqlite3 RUNTIME DESTINATION .)
 install(TARGETS img2simg RUNTIME DESTINATION libexec)
 install(TARGETS adb_usb LIBRARY DESTINATION lib64 NAMELINK_SKIP)

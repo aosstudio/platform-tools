@@ -1,3 +1,23 @@
+if(APPLE)
+    set(fastboot_usb usb_osx.cpp)
+    set(adb_fdevent fdevent_poll.cpp)
+    set(adb_usb_sources ${AOSP_SOURCE}/packages/modules/adb/client/usb_osx.cpp)
+    set(openscreen_network network_interface_mac.cc)
+else()
+    set(fastboot_usb usb_linux.cpp)
+    set(adb_fdevent fdevent_epoll.cpp)
+    set(adb_usb_sources
+        ${AOSP_SOURCE}/packages/modules/adb/client/usb_linux.cpp
+        ${AOSP_SOURCE}/packages/modules/adb/client/usb_linux_netlink.cpp
+    )
+    set(openscreen_network network_interface_linux.cc)
+    set(linux_looper ${AOSP_SOURCE}/system/core/libutils/Looper.cpp)
+    set(linux_fs_config
+        ${AOSP_SOURCE}/system/core/libcutils/canned_fs_config.cpp
+        ${AOSP_SOURCE}/system/core/libcutils/fs_config.cpp
+    )
+endif()
+
 set(ANDROIDFW
     ${AOSP_SOURCE}/frameworks/base/libs/androidfw/ApkAssets.cpp
     ${AOSP_SOURCE}/frameworks/base/libs/androidfw/ApkParsing.cpp
@@ -76,7 +96,7 @@ set(ANDROID_UTILS
     ${AOSP_SOURCE}/system/core/libutils/Timers.cpp
     ${AOSP_SOURCE}/system/core/libutils/Tokenizer.cpp
     ${AOSP_SOURCE}/system/core/libutils/misc.cpp
-    ${AOSP_SOURCE}/system/core/libutils/Looper.cpp
+    ${linux_looper}
 )
 set(ANDROID_UTILS_BINDER
     ${AOSP_SOURCE}/system/core/libutils/binder/Errors.cpp
@@ -96,8 +116,7 @@ set(ANDROID_CUTILS
     ${AOSP_SOURCE}/system/core/libcutils/properties.cpp
     ${AOSP_SOURCE}/system/core/libcutils/record_stream.cpp
     ${AOSP_SOURCE}/system/core/libcutils/strlcpy.c
-    ${AOSP_SOURCE}/system/core/libcutils/canned_fs_config.cpp
-    ${AOSP_SOURCE}/system/core/libcutils/fs_config.cpp
+    ${linux_fs_config}
     ${AOSP_SOURCE}/system/core/libcutils/trace-host.cpp
     ${AOSP_SOURCE}/system/core/libcutils/ashmem-host.cpp
     ${AOSP_SOURCE}/system/core/libcutils/fs.cpp
@@ -135,7 +154,7 @@ set(FASTBOOT_SOURCES
     ${AOSP_SOURCE}/system/core/fastboot/util.cpp
     ${AOSP_SOURCE}/system/core/fastboot/vendor_boot_img_utils.cpp
     ${AOSP_SOURCE}/system/core/fastboot/task.cpp
-    ${AOSP_SOURCE}/system/core/fastboot/usb_linux.cpp
+    ${AOSP_SOURCE}/system/core/fastboot/${fastboot_usb}
     ${AOSP_SOURCE}/system/core/fastboot/main.cpp
     ${AOSP_SOURCE}/system/fs/fs_mgr/liblp/builder.cpp
     ${AOSP_SOURCE}/system/fs/fs_mgr/liblp/super_layout_builder.cpp
@@ -172,7 +191,7 @@ set(ADB_SOURCES
     ${AOSP_SOURCE}/packages/modules/adb/types.cpp
     ${AOSP_SOURCE}/packages/modules/adb/sysdeps_unix.cpp
     ${AOSP_SOURCE}/packages/modules/adb/sysdeps/posix/network.cpp
-    ${AOSP_SOURCE}/packages/modules/adb/fdevent/fdevent_epoll.cpp
+    ${AOSP_SOURCE}/packages/modules/adb/fdevent/${adb_fdevent}
     ${AOSP_SOURCE}/packages/modules/adb/client/openscreen/mdns_service.cpp
     ${AOSP_SOURCE}/packages/modules/adb/client/openscreen/platform/logging.cpp
     ${AOSP_SOURCE}/packages/modules/adb/client/openscreen/platform/task_runner.cpp
@@ -205,8 +224,7 @@ set(ADB_SOURCES
     ${AOSP_SOURCE}/packages/modules/adb/client/incremental_server.cpp
     ${AOSP_SOURCE}/packages/modules/adb/client/incremental_utils.cpp
     ${AOSP_SOURCE}/packages/modules/adb/shell_service_protocol.cpp
-    ${AOSP_SOURCE}/packages/modules/adb/client/usb_linux.cpp
-    ${AOSP_SOURCE}/packages/modules/adb/client/usb_linux_netlink.cpp
+    ${adb_usb_sources}
     ${AOSP_SOURCE}/packages/modules/adb/crypto/key.cpp
     ${AOSP_SOURCE}/packages/modules/adb/crypto/rsa_2048_key.cpp
     ${AOSP_SOURCE}/packages/modules/adb/crypto/x509_generator.cpp
@@ -254,7 +272,7 @@ set(OPENSCREEN_SOURCES
     ${AOSP_SOURCE}/external/openscreen/util/big_endian.cc
     ${AOSP_SOURCE}/external/openscreen/platform/impl/time.cc
     ${AOSP_SOURCE}/external/openscreen/platform/impl/network_interface.cc
-    ${AOSP_SOURCE}/external/openscreen/platform/impl/network_interface_linux.cc
+    ${AOSP_SOURCE}/external/openscreen/platform/impl/${openscreen_network}
 )
 set(OPENSCREEN_ABSEIL_SOURCES
     ${AOSP_SOURCE}/external/openscreen/third_party/abseil/src/absl/base/internal/raw_logging.cc
