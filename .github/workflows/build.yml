@@ -2,6 +2,27 @@ name: Build
 
 on:
   workflow_dispatch:
+    inputs:
+      all:
+        description: Build all supported targets
+        type: boolean
+        default: false
+      x86_64-linux-gnu:
+        description: Linux x86-64 with glibc
+        type: boolean
+        default: true
+      x86_64-linux-musl:
+        description: Linux x86-64 with musl
+        type: boolean
+        default: false
+      aarch64-linux-gnu:
+        description: Linux ARM64 with glibc
+        type: boolean
+        default: false
+      aarch64-linux-musl:
+        description: Linux ARM64 with musl
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -11,28 +32,62 @@ defaults:
     shell: bash
 
 jobs:
+  plan:
+    runs-on: ubuntu-26.04
+    outputs:
+      targets: ${{ steps.select.outputs.targets }}
+    steps:
+      - name: Select build targets
+        id: select
+        env:
+          DISPATCH_INPUTS: ${{ toJSON(inputs) }}
+        run: |
+          targets=$(jq -c --argjson inputs "$DISPATCH_INPUTS" '
+            [to_entries[] | .key as $target
+              | select($inputs.all or $inputs[$target] == true)
+              | .value + {target: $target}]
+            | if length == 0 then error("Select at least one Platform Tools build target") else . end
+          ' <<'JSON'
+          {
+            "x86_64-linux-gnu": {
+              "arch": "x86_64",
+              "libc": "gnu",
+              "runner": "ubuntu-26.04",
+              "image": "docker.io/library/debian:trixie-slim@sha256:ab3b3c8c5159eebfca4376430132d53c4d425f869c765ecbe47177a030da575d"
+            },
+            "x86_64-linux-musl": {
+              "arch": "x86_64",
+              "libc": "musl",
+              "runner": "ubuntu-26.04",
+              "image": "docker.io/library/alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf"
+            },
+            "aarch64-linux-gnu": {
+              "arch": "aarch64",
+              "libc": "gnu",
+              "runner": "ubuntu-26.04-arm",
+              "image": "docker.io/library/debian:trixie-20261123-slim@sha256:65d15c0ac2dd6639a130a05ffaf36b9d60697ef8d07125d79aecaaa9871bc97b"
+            },
+            "aarch64-linux-musl": {
+              "arch": "aarch64",
+              "libc": "musl",
+              "runner": "ubuntu-26.04-arm",
+              "image": "docker.io/library/alpine:3.24.4@sha256:1829893486be257df5049ab3b7fc95afbd0fc09d89803cbc580bda1ba5386b29"
+            }
+          }
+          JSON
+          )
+          printf 'targets=%s\n' "$targets" >> "$GITHUB_OUTPUT"
+
   build:
-    name: Build ${{ matrix.arch }}-linux-${{ matrix.libc }}
+    name: Build ${{ matrix.target }}
+    needs: plan
+    permissions:
+      contents: read
+      packages: write
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - arch: x86_64
-            libc: gnu
-            runner: ubuntu-26.04
-            image: docker.io/library/debian:trixie-slim@sha256:ab3b3c8c5159eebfca4376430132d53c4d425f869c765ecbe47177a030da575d
-          - arch: x86_64
-            libc: musl
-            runner: ubuntu-26.04
-            image: docker.io/library/alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
-          - arch: aarch64
-            libc: gnu
-            runner: ubuntu-26.04-arm
-            image: docker.io/library/debian:trixie-20261123-slim@sha256:65d15c0ac2dd6639a130a05ffaf36b9d60697ef8d07125d79aecaaa9871bc97b
-          - arch: aarch64
-            libc: musl
-            runner: ubuntu-26.04-arm
-            image: docker.io/library/alpine:3.24.4@sha256:1829893486be257df5049ab3b7fc95afbd0fc09d89803cbc580bda1ba5386b29
+        include: ${{ fromJSON(needs.plan.outputs.targets) }}
     runs-on: ${{ matrix.runner }}
     # The ARM64 runner only bundles glibc Node.js. Run actions on the host for Alpine ARM64.
     # https://github.com/actions/runner/issues/801
@@ -58,6 +113,10 @@ jobs:
           persist-credentials: false
           submodules: true
 
+      - uses: ./build-common/actions/setup-oras
+        id: oras
+        continue-on-error: true
+
       - name: Install Debian build dependencies
         if: matrix.libc == 'gnu'
         run: |
@@ -74,11 +133,22 @@ jobs:
         if: matrix.arch == 'aarch64' && matrix.libc == 'musl'
         env:
           IMAGE: ${{ matrix.image }}
+          ORAS_SETUP_OUTCOME: ${{ steps.oras.outcome }}
         run: |
+          registry_config="${DOCKER_CONFIG:-$HOME/.docker}/config.json"
+          cache_args=()
+          if [[ $ORAS_SETUP_OUTCOME == success && -r $registry_config ]]; then
+            cache_args=(
+              --volume "$(command -v oras):/usr/local/bin/oras:ro"
+              --volume "$registry_config:/run/download-registry.json:ro"
+              --env BUILD_COMMON_DOWNLOAD_REGISTRY_CONFIG=/run/download-registry.json
+              --env GITHUB_REPOSITORY
+            )
+          fi
           docker run --detach --name platform-tools-build \
             --volume "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" --workdir "$GITHUB_WORKSPACE" \
             --env HOST_ARCH --env HOST_LIBC \
-            "$IMAGE" tail -f /dev/null
+            "${cache_args[@]}" "$IMAGE" tail -f /dev/null
           docker exec platform-tools-build sh scripts/install-alpine-deps.sh
 
       - name: Build Platform Tools
@@ -110,7 +180,7 @@ jobs:
           fi
 
   publish:
-    needs: build
+    needs: [plan, build]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-26.04
     permissions:
@@ -127,14 +197,22 @@ jobs:
 
       - name: Prepare Nightly assets
         id: nightly
+        env:
+          TARGETS: ${{ needs.plan.outputs.targets }}
         run: |
           shopt -s nullglob
-          assets=(out/dist/aosstudio-platform-tools-*.zip)
-          test "${#assets[@]}" -eq 4
-          for asset in "${assets[@]}"; do
-            test -s "$asset"
+          selected_targets=$(jq -r '.[].target' <<< "$TARGETS")
+          assets=()
+          while IFS= read -r target; do
+            matches=(out/dist/aosstudio-platform-tools-*-"$target".zip)
+            if [[ ${#matches[@]} -ne 1 || ! -s "${matches[0]:-}" ]]; then
+              printf 'Expected one nonempty Platform Tools archive for %s.\n' "$target" >&2
+              exit 1
+            fi
+            asset=${matches[0]}
             [[ ${asset##*/} != *-nightly* ]]
-          done
+            assets+=("$asset")
+          done <<< "$selected_targets"
           printf '%s\n' 'assets<<EOF' "${assets[@]}" 'EOF' >> "$GITHUB_OUTPUT"
 
       - name: Publish Nightly release
