@@ -714,6 +714,104 @@
         "x86_64-linux-musl",
         "aarch64-linux-musl"
       ]
+    },
+    "go1.25.4.darwin-arm64.tar.gz": {
+      "url": "https://go.dev/dl/go1.25.4.darwin-arm64.tar.gz",
+      "sha256": "c1b04e74251fe1dfbc5382e73d0c6d96f49642d8aebb7ee10a7ecd4cae36ebd2",
+      "license": "BSD-3-Clause",
+      "hosts": [
+        "aarch64-macos",
+        "x86_64-macos"
+      ]
+    },
+    "protoc-4.33.5-osx-aarch_64.exe": {
+      "url": "https://repo.maven.apache.org/maven2/com/google/protobuf/protoc/4.33.5/protoc-4.33.5-osx-aarch_64.exe",
+      "sha256": "bb621b25a3dd7a1d0f431196f9249143f3992eb51d47891d5aaf935f5b583096",
+      "license": "BSD-3-Clause",
+      "hosts": [
+        "aarch64-macos",
+        "x86_64-macos"
+      ]
+    },
+    "libpng-1.6.59.tar.gz": {
+      "url": "https://codeload.github.com/pnggroup/libpng/tar.gz/refs/tags/v1.6.59",
+      "sha256": "2540302a1844ad2b2b501977abecfa850f265f97b78f065a712ab4074a89f5b5",
+      "license": "libpng-2.0",
+      "hosts": [
+        "aarch64-macos",
+        "x86_64-macos"
+      ]
+    },
+    "aosstudio-jdk-21.0.13.1-2-aarch64-macos.tar.gz": {
+      "url": "https://github.com/aosstudio/jdk/releases/download/latest/aosstudio-jdk-21.0.13.1-2-aarch64-macos.tar.gz",
+      "sha256": "6bd79bb074ca98f9acaa8ce28e236ab238d03141b0bfceaa24954ebe12a3c00a",
+      "license": "GPL-2.0-only WITH Classpath-exception-2.0",
+      "hosts": [
+        "aarch64-macos",
+        "x86_64-macos"
+      ]
+    },
+    "cargo-1.93.0-aarch64-apple-darwin.tar.xz": {
+      "url": "https://static.rust-lang.org/dist/2026-01-22/cargo-1.93.0-aarch64-apple-darwin.tar.xz",
+      "sha256": "6443909350322ad07f09bb5edfd9ff29268e6fe88c7d78bfba7a5e254248dc25",
+      "license": "MIT OR Apache-2.0",
+      "hosts": [
+        "aarch64-macos",
+        "x86_64-macos"
+      ]
+    },
+    "rustc-1.93.0-aarch64-apple-darwin.tar.xz": {
+      "url": "https://static.rust-lang.org/dist/2026-01-22/rustc-1.93.0-aarch64-apple-darwin.tar.xz",
+      "sha256": "092be03c02b44c405dab1232541c84f32b2d9e8295747568c3d531dd137221dc",
+      "license": "MIT OR Apache-2.0",
+      "hosts": [
+        "aarch64-macos",
+        "x86_64-macos"
+      ]
+    },
+    "rust-std-1.93.0-aarch64-apple-darwin.tar.xz": {
+      "url": "https://static.rust-lang.org/dist/2026-01-22/rust-std-1.93.0-aarch64-apple-darwin.tar.xz",
+      "sha256": "8603c63715349636ed85b4fe716c4e827a727918c840e54aff5b243cedadf19b",
+      "license": "MIT OR Apache-2.0",
+      "hosts": [
+        "aarch64-macos",
+        "x86_64-macos"
+      ]
+    },
+    "rust-std-1.93.0-x86_64-apple-darwin.tar.xz": {
+      "url": "https://static.rust-lang.org/dist/2026-01-22/rust-std-1.93.0-x86_64-apple-darwin.tar.xz",
+      "sha256": "f112d41c8a31794f0f561d37fe77010ed0b405fa70284a2910891869d8c52418",
+      "license": "MIT OR Apache-2.0",
+      "hosts": [
+        "x86_64-macos"
+      ]
+    },
+    "aosstudio-aosp-host-tools-bootstrap-17.0.0_r1-aarch64-macos.tar.gz": {
+      "license": "Upstream open-source licenses and notices in the AOSStudio release",
+      "sha256": "e36c5010c5d2e91b9b865e49b1fb08de3c772cfbd579c3a579f6a857c6ebc155",
+      "url": "https://github.com/aosstudio/aosp-host-tools/releases/download/latest/aosstudio-aosp-host-tools-bootstrap-17.0.0_r1-aarch64-macos.tar.gz",
+      "hosts": [
+        "aarch64-macos",
+        "x86_64-macos"
+      ]
+    },
+    "aosstudio-aosp-host-tools-generators-17.0.0_r1-aarch64-macos.tar.gz": {
+      "license": "Upstream open-source licenses and notices in the AOSStudio release",
+      "sha256": "ebf608867069fe10177e27cd7f2b536b0558a6f57342432b3f320dddb7e37488",
+      "url": "https://github.com/aosstudio/aosp-host-tools/releases/download/latest/aosstudio-aosp-host-tools-generators-17.0.0_r1-aarch64-macos.tar.gz",
+      "hosts": [
+        "aarch64-macos",
+        "x86_64-macos"
+      ]
+    },
+    "icu4c-78.1-sources.tgz": {
+      "license": "Unicode-3.0 and bundled notices",
+      "sha256": "6217f58ca39b23127605cfc6c7e0d3475fe4b0d63157011383d716cb41617886",
+      "url": "https://github.com/unicode-org/icu/releases/download/release-78.1/icu4c-78.1-sources.tgz",
+      "hosts": [
+        "aarch64-macos",
+        "x86_64-macos"
+      ]
     }
   },
   "version": "37.0.0",

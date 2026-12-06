@@ -1,0 +1,27 @@
+Copyright (C) The Android Open Source Project
+SPDX-License-Identifier: Apache-2.0
+
+Enable the SEEK_DATA and SEEK_HOLE reader for sparse F2FS output on macOS.
+
+--- a/sparse_read.cpp
++++ b/sparse_read.cpp
+@@ -516,7 +516,6 @@
+   return ret;
+ }
+ 
+-#ifdef __linux__
+ static int sparse_file_read_hole(struct sparse_file* s, int fd) {
+   int ret;
+   uint32_t* buf = (uint32_t*)malloc(s->block_size);
+@@ -566,11 +565,6 @@
+   free(buf);
+   return 0;
+ }
+-#else
+-static int sparse_file_read_hole(struct sparse_file* s __unused, int fd __unused) {
+-  return -ENOTSUP;
+-}
+-#endif
+ 
+ int sparse_file_read(struct sparse_file* s, int fd, enum sparse_read_mode mode, bool crc) {
+   if (crc && mode != SPARSE_READ_MODE_SPARSE) {

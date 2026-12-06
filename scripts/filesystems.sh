@@ -11,11 +11,18 @@ e2fs="$work/e2fs"
 mkdir "$e2fs" "$work/f2fs"
 (
     cd "$e2fs"
-    CFLAGS="-O2 $*" "$source_dir/external/e2fsprogs/configure" \
+    configure_args=()
+    if [[ $HOST_OS == macos ]]; then
+        export LDFLAGS="-arch $MACOS_ARCH -Wl,-S"
+        if [[ $HOST_ARCH == x86_64 ]]; then
+            configure_args=(--build=aarch64-apple-darwin --host=x86_64-apple-darwin)
+        fi
+    fi
+    CFLAGS="-O2 $*" "$source_dir/external/e2fsprogs/configure" "${configure_args[@]+"${configure_args[@]}"}" \
         --enable-libblkid --enable-libuuid --disable-nls --disable-uuidd \
         --disable-e2initrd-helper --disable-defrag --disable-fuse2fs
-    make -j"$jobs" libs
-    make -j"$jobs" -C misc mke2fs
+    "$BUILD_MAKE" -j"$jobs" libs
+    "$BUILD_MAKE" -j"$jobs" -C misc mke2fs
 )
 install -m 0755 "$e2fs/misc/mke2fs" "$package/mke2fs"
 install -m 0644 "$source_dir/system/extras/ext4_utils/mke2fs.conf" "$package/mke2fs.conf"
@@ -37,7 +44,11 @@ for variant in make_f2fs make_f2fs_casefold; do
     if [[ $variant == make_f2fs_casefold ]]; then
         variant_flags=(-DCONF_CASEFOLD -DCONF_PROJID)
     fi
-    "$CC" "${common[@]}" "${variant_flags[@]}" -c "$f2fs/mkfs/f2fs_format_main.c" -o "$variant-main.o"
-    "$CC" ./*.c.o "$variant-main.o" "$e2fs/lib/libuuid.a" -o "$package/libexec/$variant"
+    "$CC" "${common[@]}" "${variant_flags[@]+"${variant_flags[@]}"}" -c "$f2fs/mkfs/f2fs_format_main.c" -o "$variant-main.o"
+    if [[ $HOST_OS == macos ]]; then
+        "$CC" -arch "$MACOS_ARCH" -Wl,-S ./*.c.o "$variant-main.o" "$e2fs/lib/libuuid.a" -o "$package/libexec/$variant"
+    else
+        "$CC" ./*.c.o "$variant-main.o" "$e2fs/lib/libuuid.a" -o "$package/libexec/$variant"
+    fi
     install -m 0755 "$scripts/make-f2fs.sh" "$package/$variant"
 done
