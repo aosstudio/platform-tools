@@ -8,7 +8,7 @@ import json
 from os import environ
 from pathlib import Path
 import tarfile
-from typing import NotRequired, TypedDict, cast
+from typing import Literal, NotRequired, TypedDict, cast
 
 from build_common.fetch import fetch_verified, sha256_file
 
@@ -22,6 +22,7 @@ class Download(TypedDict):
     sha256: str
     license: str
     hosts: NotRequired[list[str]]
+    scope: NotRequired[Literal["resource-flags"]]
 
 
 class Source(Download):
@@ -79,10 +80,19 @@ def stage_members(
             yield entry.replace(name=str(Path(prefix).joinpath(*parts)), linkname=link)
 
 
-def prepare(source: Path | None) -> None:
+def prepare(source: Path | None, *, resource_flags: bool) -> None:
     locked = inputs()
     projects, tools = locked["source"], locked["tool"]
     host = environ.get("HOST_TRIPLET", "x86_64-linux-gnu")
+    if resource_flags:
+        projects = {
+            name: projects[name]
+            for name in (
+                "build_make.tar.gz",
+                "build_release.tar.gz",
+                "frameworks_base_core_java_android_content_res.tar.gz",
+            )
+        }
     # Gitiles can return HTTP 503 when several archive requests arrive together.
     with (
         ThreadPoolExecutor(max_workers=2) as source_pool,
@@ -95,7 +105,8 @@ def prepare(source: Path | None) -> None:
         jobs.extend(
             binary_pool.submit(fetch, "tool", name, entry)
             for name, entry in tools.items()
-            if "hosts" not in entry or host in entry["hosts"]
+            if ("scope" in entry) == resource_flags
+            and ("hosts" not in entry or host in entry["hosts"])
         )
         for job in jobs:
             job.result()
@@ -113,6 +124,7 @@ def prepare(source: Path | None) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--source", type=Path)
+    parser.add_argument("--resource-flags", action="store_true")
     parser.add_argument("--version", action="store_true")
     parser.add_argument("--source-epoch", action="store_true")
     args = parser.parse_args()
@@ -121,7 +133,7 @@ def main() -> None:
     elif args.source_epoch:
         print(inputs()["source_epoch"])
     else:
-        prepare(args.source)
+        prepare(args.source, resource_flags=args.resource_flags)
 
 
 if __name__ == "__main__":
