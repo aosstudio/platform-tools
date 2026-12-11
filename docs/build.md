@@ -13,24 +13,26 @@ make verify
 
 For musl, use the matching digest-pinned Alpine 3.24 image from AOSStudio JDK. Initialize the submodule, install dependencies with `sh scripts/install-alpine-deps.sh`, and pass `HOST_LIBC=musl` to the Make targets.
 
+On Debian x86-64 with glibc, `make build` generates the resource flag sources when needed. For any other build host, run `make generate-resource-flags` on Debian x86-64 from the same checkout revision and copy `out/resource-flags.tar` into `out/` before building. All hosts compile the same generated C++ sources using their native toolchain.
+
 ## macOS
 
 Build on Apple Silicon with Xcode 27.2 (27B52) and Python 3.13 or newer. Set `DEVELOPER_DIR` if Xcode is installed outside `/Applications/Xcode_27.2.app`.
 
 ```sh
-brew install cmake make
+brew install cmake make ninja
 git submodule update --init
 gmake build verify HOST_ARCH=aarch64
 gmake build verify HOST_ARCH=x86_64
 ```
 
-Both packages target macOS 12. They use the ARM64 editions of the locked JDK, Go, Rust compiler and AOSP Host Tools to run build-time commands. The Intel package is cross-compiled from Apple Silicon. Verification checks the architecture and deployment target of the Mach-O files, and runs the Intel smoke checks when Rosetta is available.
+Both packages target macOS 12. They use the ARM64 editions of the locked JDK, Go and Rust compiler to run build-time commands. The Intel package is cross-compiled from Apple Silicon. Verification checks the architecture and deployment target of the Mach-O files, and runs the Intel smoke checks when Rosetta is available.
 
 ## Inputs and packaging
 
 The `fetch` target prepares the locked inputs separately. Downloads, source extraction, intermediate builds and ZIP output use the repository's `out/` directory. Set `BUILD_JOBS` to adjust build parallelism. On Linux, set `LLVM_ROOT` to the `usr` directory of separately extracted libc++ 22, libc++abi 22 and libunwind 22 development packages when those packages are installed outside the system prefix.
 
-The [input lock](../locks/inputs.json) records the public source revisions, archive digests, upstream toolchain and published AOSStudio dependencies. The build uses AOSStudio Host Tools for Ninja, the AOSP resource flag configuration and Metalava. It generates the Fast Deploy helper with the AOSStudio JDK, the pinned `android.util.Log` API signature, Protobuf and D8 from the published AOSStudio R8 release. A standalone Cargo build compiles ADB's mDNS bridge from the pinned sources and crate lock. Review new Nightly assets before updating their pinned digests.
+The input lock records the public source revisions, archive digests, upstream toolchain and published AOSStudio dependencies. The resource flag job uses the Debian x86-64 AOSP Host Tools bootstrap and generators packages. Native builds use the shared Host Tools Java archive for Metalava and the host's Ninja. They generate the Fast Deploy helper with the AOSStudio JDK, the pinned `android.util.Log` API signature, Protobuf and D8 from the published AOSStudio R8 release. A standalone Cargo build compiles ADB's mDNS bridge from the pinned sources and crate lock. Review new Nightly assets before updating their pinned digests. [Input lock](../locks/inputs.json)
 
 Linux builds target the x86-64 or ARMv8-A baseline. Native and Rust builds remap temporary paths. Archive timestamps come from the committer timestamp of the locked Android 17.0.0 r1 manifest. [Manifest commit](https://android.googlesource.com/platform/manifest/+/5bc9a7ce1cd78dd53613bbfd0ebf506e1e4adb0f)
 
@@ -42,4 +44,4 @@ The package verification starts and stops ADB on a fresh local socket, checks Fa
 
 ## GitHub Actions
 
-The manual Build workflow has a checkbox for each ABI. Only `x86_64-linux-gnu` is checked by default. Check `all` to build every ABI. Both macOS builds use `xcode-27`. A successful run on `main` publishes the selected ZIPs to Nightly. [Build workflow](../.github/workflows/build.yml)
+The manual Build workflow has a checkbox for each ABI. Only `x86_64-linux-gnu` is checked by default. Check `all` to build every ABI. A single Debian x86-64 job generates resource flags for all selected builds. Both macOS builds use `xcode-27`. A successful run on `main` publishes the selected ZIPs to Nightly. [Build workflow](../.github/workflows/build.yml)

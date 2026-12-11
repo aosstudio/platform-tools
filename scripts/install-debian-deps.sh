@@ -7,4 +7,4 @@ apt-get update
 apt-get install --yes --no-install-recommends \
     build-essential clang-21/trixie-backports llvm-21/trixie-backports cmake \
     libc++-22-dev libc++abi-22-dev libunwind-22-dev libexpat1-dev \
-    libicu-dev libpng-dev pkg-config zlib1g-dev
+    libicu-dev libpng-dev ninja-build pkg-config zlib1g-dev

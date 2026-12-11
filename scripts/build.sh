@@ -76,14 +76,8 @@ if [[ $HOST_OS == macos ]]; then
 fi
 tar -xzf "$cache/$JDK_ASSET" -C "$JAVA_HOME"
 tar -xzf "$cache/$GO_ASSET" -C "$work/tools"
-bootstrap="aosstudio-aosp-host-tools-bootstrap-17.0.0_r1-$BUILD_TRIPLET"
-generators="aosstudio-aosp-host-tools-generators-17.0.0_r1-$BUILD_TRIPLET"
 java_tools="aosstudio-aosp-host-tools-java-17.0.0_r1"
-for archive in "$bootstrap" "$generators" "$java_tools"; do
-    tar -xzf "$cache/$archive.tar.gz" -C "$work/tools"
-done
-bootstrap="$work/tools/$bootstrap/bin"
-generators="$work/tools/$generators/bin"
+tar -xzf "$cache/$java_tools.tar.gz" -C "$work/tools"
 java_tools="$work/tools/$java_tools/bin"
 protoc="$work/tools/protoc"
 install -m 0755 "$cache/$PROTOC_ASSET" "$protoc"
@@ -94,14 +88,7 @@ export GOCACHE="$work/go-cache" GOPATH="$work/gopath" GOPROXY=off GOTOOLCHAIN=lo
     # The extracted Soong snapshot has no VCS metadata of its own.
     go build -buildvcs=false -trimpath -o "$work/tools/symbol_inject" ./symbol_inject/cmd
 )
-mkdir "$work/release"
-(
-    cd "$source_dir"
-    "$bootstrap/release-config" --quiet --product sdk --release cp2a --variant userdebug \
-        --out_dir "$work/release" --map build/release/release_config_map.textproto
-)
-bash scripts/resource-flags.sh "$source_dir" "$work" "$generators/aconfig" \
-    "$work/release/release_config-sdk-cp2a.varmk"
+tar -xf "$root/out/resource-flags.tar" -C "$work"
 printf '#define PLATFORM_TOOLS_VERSION "%s"\n' "$version" > "$work/generated/platform_tools_version.h"
 bash scripts/deployagent.sh "$source_dir" "$work" "$protoc" "$java_tools/metalava" \
     "$cache/aosstudio-r8-9.5.29-agp.jar"
@@ -185,7 +172,7 @@ else
     )
 fi
 cmake -S native -B "$work/native" -G Ninja \
-    -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF "-DCMAKE_MAKE_PROGRAM=$bootstrap/ninja" \
+    -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
     "${cmake_flags[@]}" -DCMAKE_CXX_FLAGS_RELEASE='-O2 -DNDEBUG' "-DADB_MDNS_ARCHIVE=$mdns_archive" \
     "-DAOSP_SOURCE=$source_dir" "-DAOSP_WORK=$work" "-DAOSP_JDK=$JAVA_HOME" "-DAOSP_PROTOC=$protoc"
 cmake --build "$work/native" --parallel "$jobs"

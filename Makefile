@@ -34,12 +34,12 @@ endif
 
 JDK_ASSET := aosstudio-jdk-21.0.13.1-2-$(BUILD_TRIPLET).tar.gz
 BUILD_COMMON_PYTHON := $(abspath build-common/python)
-export PYTHON BUILD_JOBS LLVM_ROOT HOST_OS HOST_ARCH HOST_LIBC HOST_TRIPLET BUILD_TRIPLET
+export PYTHON BUILD_JOBS LLVM_ROOT HOST_OS HOST_ARCH HOST_LIBC HOST_TRIPLET
 export GO_ASSET JDK_ASSET PROTOC_ASSET RUST_TRIPLET RUST_HOST_TRIPLET
 export PYTHONPATH := $(BUILD_COMMON_PYTHON)$(if $(PYTHONPATH),:$(PYTHONPATH))
 export PYTHONDONTWRITEBYTECODE := 1
 
-.PHONY: check fetch build verify package-name
+.PHONY: check fetch generate-resource-flags build verify package-name
 
 check: check-scripts
 	$(PYTHON) -m json.tool locks/inputs.json >/dev/null
@@ -50,8 +50,17 @@ package-name:
 fetch:
 	mkdir -p out
 	$(BUILD_LOCK) $(PYTHON) scripts/inputs.py
+ifeq ($(HOST_TRIPLET),x86_64-linux-gnu)
+	$(BUILD_LOCK) $(PYTHON) scripts/inputs.py --resource-flags
+endif
 
-build:
+generate-resource-flags: out/resource-flags.tar
+
+out/resource-flags.tar: locks/inputs.json scripts/inputs.py scripts/resource-flags.sh
+	mkdir -p out
+	$(BUILD_LOCK) bash scripts/resource-flags.sh
+
+build: out/resource-flags.tar
 	mkdir -p out
 	$(BUILD_LOCK) bash scripts/build.sh
 
