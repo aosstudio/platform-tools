@@ -8,6 +8,7 @@ python=${PYTHON:-python3}
 jobs=${BUILD_JOBS:-8}
 llvm=${LLVM_ROOT:-/usr}
 cache="$root/out/inputs/tool"
+exe=
 case "$HOST_OS:$HOST_ARCH" in
     macos:aarch64|macos:x86_64)
         [[ $(uname -sm) == 'Darwin arm64' ]]
@@ -46,6 +47,19 @@ case "$HOST_OS:$HOST_ARCH" in
         test -f "$libdir/libc++.a"
         export CC=clang-21 CXX=clang++-21 BUILD_MAKE=make
         ;;
+    windows:aarch64|windows:x86_64)
+        exe=.exe
+        export PATH="$llvm/bin:$PATH"
+        export CC CXX AR RANLIB BUILD_MAKE=make WINDOWS_ICU_REPO=clang64
+        CC=$(command -v clang.exe)
+        CXX=$(command -v clang++.exe)
+        AR=$(command -v llvm-ar.exe)
+        RANLIB=$(command -v llvm-ranlib.exe)
+        [[ $("$CC" -dumpmachine) == "$HOST_ARCH"-w64-windows-gnu ]]
+        if [[ $HOST_ARCH == aarch64 ]]; then
+            WINDOWS_ICU_REPO=clangarm64
+        fi
+        ;;
     *) exit 2 ;;
 esac
 version=$("$python" scripts/inputs.py --version)
@@ -73,20 +87,31 @@ mkdir -p "$TMPDIR" "$JAVA_HOME" "$source_dir" "$licenses" "$work/generated" \
 if [[ $HOST_OS == macos ]]; then
     patch -f -F 0 -p1 -d "$source_dir/packages/modules/adb" -i "$root/native/adb-macos-format.patch"
     patch -f -F 0 -p1 -d "$source_dir/system/core/libsparse" -i "$root/native/libsparse-macos-hole.patch"
+elif [[ $HOST_OS == windows ]]; then
+    usb="$source_dir/development/host/windows/usb"
+    find "$usb/api" "$usb/winusb" \( -name '*.h' -o -name '*.cpp' \) -exec sed -i 's/\r$//' {} +
+    patch -f -F 0 -p1 -d "$usb" -i "$root/native/adb-windows-usb.patch"
+    patch -f -F 0 -p1 -d "$source_dir/packages/modules/adb" -i "$root/native/adb-windows-stat.patch"
+    patch -f -F 0 -p1 -d "$source_dir/packages/modules/adb" -i "$root/native/adb-windows-mingw.patch"
+    patch -f -F 0 -p1 -d "$source_dir/external/e2fsprogs" -i "$root/native/e2fsprogs-windows-buffered-io.patch"
 fi
 tar -xzf "$cache/$JDK_ASSET" -C "$JAVA_HOME"
-tar -xzf "$cache/$GO_ASSET" -C "$work/tools"
+if [[ $HOST_OS == windows ]]; then
+    unzip -q "$cache/$GO_ASSET" -d "$work/tools"
+else
+    tar -xzf "$cache/$GO_ASSET" -C "$work/tools"
+fi
 java_tools="aosstudio-aosp-host-tools-java-17.0.0_r1"
 tar -xzf "$cache/$java_tools.tar.gz" -C "$work/tools"
 java_tools="$work/tools/$java_tools/bin"
-protoc="$work/tools/protoc"
+protoc="$work/tools/protoc$exe"
 install -m 0755 "$cache/$PROTOC_ASSET" "$protoc"
 export PATH="$work/tools/go/bin:$JAVA_HOME/bin:$PATH"
 export GOCACHE="$work/go-cache" GOPATH="$work/gopath" GOPROXY=off GOTOOLCHAIN=local GOWORK=off GOAMD64=v1 CGO_ENABLED=0
 (
     cd "$source_dir/build/soong"
     # The extracted Soong snapshot has no VCS metadata of its own.
-    go build -buildvcs=false -trimpath -o "$work/tools/symbol_inject" ./symbol_inject/cmd
+    go build -buildvcs=false -trimpath -o "$work/tools/symbol_inject$exe" ./symbol_inject/cmd
 )
 tar -xf "$root/out/resource-flags.tar" -C "$work"
 printf '#define PLATFORM_TOOLS_VERSION "%s"\n' "$version" > "$work/generated/platform_tools_version.h"
@@ -100,7 +125,15 @@ if [[ $RUST_TRIPLET != "$RUST_HOST_TRIPLET" ]]; then
 fi
 for archive in "${rust_archives[@]}"; do
     tar -xJf "$cache/$archive.tar.xz" -C "$work/tools"
-    bash "$work/tools/$archive/install.sh" --prefix="$work/tools/rust" --disable-ldconfig >/dev/null
+    if [[ $HOST_OS == windows ]]; then
+        for component in "$work/tools/$archive"/{rustc,cargo,rust-std-"$RUST_TRIPLET"}; do
+            [[ -d $component ]] || continue
+            mkdir -p "$work/tools/rust"
+            cp -a "$component/." "$work/tools/rust/"
+        done
+    else
+        bash "$work/tools/$archive/install.sh" --prefix="$work/tools/rust" --disable-ldconfig >/dev/null
+    fi
 done
 export PATH="$work/tools/rust/bin:$PATH"
 export CARGO_HOME="$work/cargo" CARGO_TARGET_DIR="$work/cargo-target"
@@ -118,12 +151,16 @@ if [[ $HOST_ARCH == x86_64 ]]; then
 fi
 "$python" scripts/crates.py "$work/vendor" "$licenses"
 mkdir "$CARGO_HOME"
+vendor="$work/vendor"
+if [[ $HOST_OS == windows ]]; then
+    vendor=$(cygpath -am "$vendor")
+fi
 cat > "$CARGO_HOME/config.toml" <<EOF_CARGO
 [source.crates-io]
 replace-with = "vendor"
 
 [source.vendor]
-directory = "$work/vendor"
+directory = "$vendor"
 EOF_CARGO
 mdns="$source_dir/packages/modules/adb/client/adbmdns"
 cp -- locks/Cargo.toml locks/Cargo.lock "$mdns/"
@@ -137,6 +174,11 @@ fi
 cargo "${cargo_args[@]}"
 
 native_flags=("-ffile-prefix-map=$work=/build")
+cmake_source=$source_dir
+cmake_work=$work
+cmake_jdk=$JAVA_HOME
+cmake_protoc=$protoc
+cmake_mdns=$mdns_archive
 if [[ $HOST_OS == macos ]]; then
     tar -xzf "$cache/libpng-1.6.59.tar.gz" -C "$work"
     tar -xzf "$cache/icu4c-78.1-sources.tgz" -C "$work" icu/LICENSE icu/source/common/unicode icu/source/i18n/unicode
@@ -154,6 +196,31 @@ if [[ $HOST_OS == macos ]]; then
         "-DEXPAT_INCLUDE_DIR=$SDKROOT/usr/include"
     )
     native_flags+=(-arch "$MACOS_ARCH" -isysroot "$SDKROOT")
+elif [[ $HOST_OS == windows ]]; then
+    bash scripts/windows-deps.sh "$work" "$cache" "$licenses" "$jobs"
+    cmake_source=$(cygpath -am "$source_dir")
+    cmake_work=$(cygpath -am "$work")
+    cmake_jdk=$(cygpath -am "$JAVA_HOME")
+    cmake_protoc=$(cygpath -am "$protoc")
+    cmake_mdns=$(cygpath -am "$mdns_archive")
+    deps="$cmake_work/deps"
+    icu="$cmake_work/$WINDOWS_ICU_REPO"
+    native_flags=("-ffile-prefix-map=$cmake_work=/build")
+    cmake_flags=(
+        "-DCMAKE_C_COMPILER:FILEPATH=$(cygpath -am "$CC")"
+        "-DCMAKE_CXX_COMPILER:FILEPATH=$(cygpath -am "$CXX")"
+        "-DCMAKE_OBJECT_PATH_MAX=180"
+        "-DCMAKE_C_FLAGS=${native_flags[*]}"
+        "-DCMAKE_CXX_FLAGS=${native_flags[*]}"
+        "-DCMAKE_PREFIX_PATH=$deps;$icu"
+        "-DZLIB_LIBRARY=$deps/lib/libzs.a"
+        "-DZLIB_INCLUDE_DIR=$deps/include"
+        "-DICU_INCLUDE_DIR=$icu/include"
+        "-DICU_I18N_LIBRARY_RELEASE=$icu/lib/libicuin.a"
+        "-DICU_UC_LIBRARY_RELEASE=$icu/lib/libicuuc.a"
+        "-DICU_DATA_LIBRARY_RELEASE=$icu/lib/libicudt.a"
+    )
+    bash scripts/filesystems.sh "$source_dir" "$work" "$package" "$jobs" "${native_flags[@]}"
 else
     mkdir "$work/runtime"
     (
@@ -173,19 +240,25 @@ else
 fi
 cmake -S native -B "$work/native" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
-    "${cmake_flags[@]}" -DCMAKE_CXX_FLAGS_RELEASE='-O2 -DNDEBUG' "-DADB_MDNS_ARCHIVE=$mdns_archive" \
-    "-DAOSP_SOURCE=$source_dir" "-DAOSP_WORK=$work" "-DAOSP_JDK=$JAVA_HOME" "-DAOSP_PROTOC=$protoc"
+    "${cmake_flags[@]}" -DCMAKE_CXX_FLAGS_RELEASE='-O2 -DNDEBUG' "-DADB_MDNS_ARCHIVE=$cmake_mdns" \
+    "-DAOSP_SOURCE=$cmake_source" "-DAOSP_WORK=$cmake_work" "-DAOSP_JDK=$cmake_jdk" "-DAOSP_PROTOC=$cmake_protoc"
 cmake --build "$work/native" --parallel "$jobs"
 cmake --install "$work/native" --prefix "$package"
-for tool in adb fastboot; do
-    "$work/tools/symbol_inject" -s soong_build_number -from 'SOONG BUILD NUMBER PLACEHOLDER' \
+if [[ $HOST_OS == windows ]]; then
+    go build -buildvcs=false -trimpath -o "$package/make_f2fs.exe" native/make-f2fs.go
+    install -m 0755 "$package/make_f2fs.exe" "$package/make_f2fs_casefold.exe"
+fi
+for tool in "adb$exe" "fastboot$exe"; do
+    "$work/tools/symbol_inject$exe" -s soong_build_number -from 'SOONG BUILD NUMBER PLACEHOLDER' \
         -v aosstudio-android17-r1 -i "$package/$tool" -o "$work/$tool"
     install -m 0755 "$work/$tool" "$package/$tool"
     if [[ $HOST_OS == macos ]]; then
         codesign --force --sign - --timestamp=none "$package/$tool"
     fi
 done
-bash scripts/filesystems.sh "$source_dir" "$work" "$package" "$jobs" "${native_flags[@]}"
+if [[ $HOST_OS != windows ]]; then
+    bash scripts/filesystems.sh "$source_dir" "$work" "$package" "$jobs" "${native_flags[@]}"
+fi
 
 install -m 0644 "$source_dir/build/soong/licenses/LICENSE" "$licenses/AOSP"
 for project in external/{abseil-cpp,avb/libavb,boringssl,boringssl/src,brotli,e2fsprogs,f2fs-tools,fmtlib,libusb,lz4/lib,openscreen,openscreen/third_party/abseil/src,protobuf,sqlite,sqlite/android,sqlite/dist,zstd} \
@@ -201,6 +274,12 @@ done
 if [[ $HOST_OS == macos ]]; then
     install -m 0644 "$work/libpng-1.6.59/LICENSE" "$licenses/libpng"
     install -m 0644 "$work/icu/LICENSE" "$licenses/icu"
+elif [[ $HOST_OS == windows ]]; then
+    install -m 0644 "$source_dir/development/host/windows/usb/NOTICE" "$licenses/adb-windows-usb"
+    install -m 0644 "$work/tools/go/LICENSE" "$licenses/Go-LICENSE"
+    install -m 0644 "$work/tools/go/PATENTS" "$licenses/Go-PATENTS"
+    llvm_root=$(cd -- "$(dirname -- "$CC")/.." && pwd)
+    install -m 0644 "$llvm_root/LICENSE.TXT" "$licenses/llvm-mingw"
 elif [[ $HOST_LIBC == gnu ]]; then
     for library in libc++-22-dev libc++abi-22-dev libunwind-22-dev; do
         install -m 0644 "$llvm/share/doc/$library/copyright" "$licenses/$library"

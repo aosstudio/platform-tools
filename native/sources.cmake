@@ -1,4 +1,9 @@
-if(APPLE)
+if(WIN32)
+    set(fastboot_usb usb_windows.cpp)
+    set(adb_fdevent fdevent_poll.cpp)
+    set(adb_usb_sources ${AOSP_SOURCE}/packages/modules/adb/client/usb_windows.cpp)
+    set(openscreen_network network_interface_win.cc)
+elseif(APPLE)
     set(fastboot_usb usb_osx.cpp)
     set(adb_fdevent fdevent_poll.cpp)
     set(adb_usb_sources ${AOSP_SOURCE}/packages/modules/adb/client/usb_osx.cpp)
@@ -237,6 +242,33 @@ set(ADB_SOURCES
     ${AOSP_SOURCE}/packages/modules/adb/fastdeploy/deploypatchgenerator/deploy_patch_generator.cpp
     ${AOSP_SOURCE}/packages/modules/adb/fastdeploy/deploypatchgenerator/patch_utils.cpp
 )
+if(WIN32)
+    list(REMOVE_ITEM ANDROID_LOG ${AOSP_SOURCE}/system/logging/liblog/event_tag_map.cpp)
+    list(REMOVE_ITEM ANDROID_BASE
+        ${AOSP_SOURCE}/system/libbase/cmsg.cpp
+        ${AOSP_SOURCE}/system/libbase/errors_unix.cpp
+    )
+    list(APPEND ANDROID_BASE
+        ${AOSP_SOURCE}/system/libbase/errors_windows.cpp
+        ${AOSP_SOURCE}/system/libbase/utf8.cpp
+    )
+    list(FILTER ANDROID_CUTILS EXCLUDE REGEX "/(fs|hashmap|multiuser|str_parms|sockets_utils|[^/]+_unix)\\.cpp$")
+    list(APPEND ANDROID_CUTILS
+        ${AOSP_SOURCE}/system/core/libcutils/socket_inaddr_any_server_windows.cpp
+        ${AOSP_SOURCE}/system/core/libcutils/socket_network_client_windows.cpp
+        ${AOSP_SOURCE}/system/core/libcutils/sockets_windows.cpp
+    )
+    list(FILTER FASTBOOT_SOURCES EXCLUDE REGEX "/ext4_utils/")
+    list(REMOVE_ITEM ADB_SOURCES
+        ${AOSP_SOURCE}/packages/modules/adb/sysdeps_unix.cpp
+        ${AOSP_SOURCE}/packages/modules/adb/sysdeps/posix/network.cpp
+    )
+    list(APPEND ADB_SOURCES
+        ${AOSP_SOURCE}/packages/modules/adb/sysdeps_win32.cpp
+        ${AOSP_SOURCE}/packages/modules/adb/sysdeps/win32/errno.cpp
+        ${AOSP_SOURCE}/packages/modules/adb/sysdeps/win32/stat.cpp
+    )
+endif()
 set(OPENSCREEN_SOURCES
     ${AOSP_SOURCE}/external/openscreen/discovery/dnssd/impl/conversion_layer.cc
     ${AOSP_SOURCE}/external/openscreen/discovery/dnssd/impl/dns_data_graph.cc

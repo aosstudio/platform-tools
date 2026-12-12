@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 import os
 from pathlib import Path
 from shutil import copyfileobj
+import stat
 import sys
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
@@ -20,7 +21,11 @@ def main() -> None:
             info.compress_type = ZIP_DEFLATED
             info.compress_level = 9
             info.create_system = 3
-            info.external_attr = path.stat().st_mode << 16
+            mode = path.stat().st_mode
+            if os.name == "nt":
+                permissions = 0o755 if path.suffix in {".exe", ".dll"} else 0o644
+                mode = stat.S_IFREG | permissions
+            info.external_attr = mode << 16
             with path.open("rb") as source, archive.open(info, "w") as member:
                 copyfileobj(source, member)
 

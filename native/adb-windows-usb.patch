@@ -1,0 +1,395 @@
+Build the AOSP USB DLLs with Clang and MinGW by replacing their ATL-only
+process bookkeeping, assertions and recursive locks with standard C++.
+Use nullptr for failure paths that return an ADB handle.
+
+--- a/api/AdbWinApi.cpp
++++ b/api/AdbWinApi.cpp
+@@ -29,11 +29,10 @@
+ /// References InstantiateWinUsbInterface declared in adb_api.cpp
+ extern PFN_INSTWINUSBINTERFACE InstantiateWinUsbInterface;
+ 
+-class CAdbWinApiModule : public CAtlDllModuleT< CAdbWinApiModule > {
++class CAdbWinApiModule {
+  public:
+   CAdbWinApiModule()
+-      : CAtlDllModuleT< CAdbWinApiModule >(),
+-        adbwinusbapi_handle_(NULL),
++      : adbwinusbapi_handle_(NULL),
+         is_initialized_(false) {
+   }
+ 
+@@ -108,5 +107,5 @@
+   if (DLL_PROCESS_ATTACH == reason) {
+     _AtlModule.AttachToAdbWinUsbApi();
+   }
+-  return _AtlModule.DllMain(reason, reserved);
++  return TRUE;
+ }
+--- a/api/adb_api.cpp
++++ b/api/adb_api.cpp
+@@ -434,7 +434,7 @@
+     return ret;
+   } else {
+     SetLastError(ERROR_INVALID_HANDLE);
+-    return false;
++    return nullptr;
+   }
+ }
+ 
+--- a/api/adb_api_instance.cpp
++++ b/api/adb_api_instance.cpp
+@@ -28,14 +28,14 @@
+ /// Map that holds all instances of this object
+ AdbApiInstanceMap adb_app_instance_map;
+ ULONG_PTR adb_app_instance_id = 0;
+-CComAutoCriticalSection adb_app_instance_map_locker;
++std::recursive_mutex adb_app_instance_map_locker;
+ 
+ AdbApiInstance::AdbApiInstance()
+     : ref_count_(1) {
+   // Generate inteface handle
+-  adb_app_instance_map_locker.Lock();
++  adb_app_instance_map_locker.lock();
+   adb_app_instance_id++;
+-  adb_app_instance_map_locker.Unlock();
++  adb_app_instance_map_locker.unlock();
+   instance_handle_ =
+     reinterpret_cast<ADBAPIINSTANCEHANDLE>(adb_app_instance_id);
+ }
+--- a/api/adb_legacy_endpoint_object.cpp
++++ b/api/adb_legacy_endpoint_object.cpp
+@@ -53,7 +53,7 @@
+ 
+   if (!IsOpened()) {
+     SetLastError(ERROR_INVALID_HANDLE);
+-    return false;
++    return nullptr;
+   }
+ 
+   bool is_ioctl_write = is_read ? false : (0 != time_out);
+--- a/api/adb_legacy_interface.cpp
++++ b/api/adb_legacy_interface.cpp
+@@ -67,7 +67,7 @@
+   }
+ 
+   if (!ok) {
+-    return false;
++    return nullptr;
+   }
+ 
+   // Save indexes and IDs for bulk read / write endpoints. We will use them to
+@@ -78,7 +78,7 @@
+     // Get endpoint information
+     AdbEndpointInformation pipe_info;
+     if (!GetEndpointInformation(endpoint, &pipe_info)) {
+-      return false;
++      return nullptr;
+     }
+ 
+     if (AdbEndpointTypeBulk == pipe_info.endpoint_type) {
+@@ -230,7 +230,7 @@
+       endpoint_index = def_write_endpoint_;
+     } else {
+       SetLastError(ERROR_INVALID_PARAMETER);
+-      return false;
++      return nullptr;
+     }
+   } catch (...) {
+     // We don't expect exceptions other than OOM thrown here.
+@@ -250,7 +250,7 @@
+     AdbOpenSharingMode sharing_mode) {
+   if (!IsOpened()) {
+     SetLastError(ERROR_INVALID_HANDLE);
+-    return false;
++    return nullptr;
+   }
+ 
+   AdbLegacyEndpointObject* adb_endpoint = NULL;
+--- a/api/adb_object_handle.cpp
++++ b/api/adb_object_handle.cpp
+@@ -28,7 +28,7 @@
+ AdbObjectHandleMap      the_map;
+ 
+ /// Locker for the AdbObjectHandleMap instance
+-CComAutoCriticalSection the_map_locker;
++std::recursive_mutex the_map_locker;
+ 
+ /// Next adb handle value generator
+ ULONG_PTR               next_adb_handle_value = 0;
+@@ -66,7 +66,7 @@
+ 
+   // We have to hold this lock while we're dealing with the handle
+   // and the table
+-  the_map_locker.Lock();
++  the_map_locker.lock();
+   
+   ATLASSERT(!IsOpened());
+ 
+@@ -91,7 +91,7 @@
+     SetLastError(ERROR_GEN_FAILURE);
+   }
+ 
+-  the_map_locker.Unlock();
++  the_map_locker.unlock();
+ 
+   return ret;
+ }
+@@ -103,7 +103,7 @@
+   // held in the map
+   AddRef();
+ 
+-  the_map_locker.Lock();
++  the_map_locker.lock();
+   
+   ATLASSERT(IsOpened());
+ 
+@@ -130,7 +130,7 @@
+     SetLastError(ERROR_INVALID_HANDLE);
+   }
+ 
+-  the_map_locker.Unlock();
++  the_map_locker.unlock();
+ 
+   Release();
+ 
+@@ -148,7 +148,7 @@
+ AdbObjectHandle* AdbObjectHandle::Lookup(ADBAPIHANDLE adb_hndl) {
+   AdbObjectHandle* ret = NULL;
+ 
+-  the_map_locker.Lock();
++  the_map_locker.lock();
+ 
+   try {
+     // Look us up in the map.
+@@ -161,7 +161,7 @@
+     SetLastError(ERROR_OUTOFMEMORY);
+   }
+ 
+-  the_map_locker.Unlock();
++  the_map_locker.unlock();
+ 
+   return ret;
+ }
+--- a/api/stdafx.h
++++ b/api/stdafx.h
+@@ -63,7 +63,9 @@
+ #include <windows.h>
+ #pragma warning(disable: 4702)
+ #pragma warning(disable: 4201)
+-#include <atlbase.h>
++#include <cassert>
++#include <mutex>
++#define ATLASSERT assert
+ #include <winioctl.h>
+ #include <setupapi.h>
+ #include <vector>
+@@ -74,6 +76,6 @@
+ #include <usbdi.h>
+ #include <usb100.h>
+ 
+-#include "resource.h"
++#include "Resource.h"
+ 
+-using namespace ATL;
++
+--- a/winusb/AdbWinUsbApi.cpp
++++ b/winusb/AdbWinUsbApi.cpp
+@@ -19,6 +19,7 @@
+ #include "stdafx.h"
+ #include "adb_winusb_interface.h"
+ 
++#if 0
+ class CAdbWinApiModule : public CAtlDllModuleT< CAdbWinApiModule > {
+ public:
+ };
+@@ -31,6 +32,7 @@
+                                LPVOID reserved) {
+     return _AtlModule.DllMain(reason, reserved);
+ }
++#endif
+ 
+ /** \brief Instantiates interface instance that uses WinUsb API to communicate
+   with USB driver.
+--- a/winusb/adb_winusb_endpoint_object.cpp
++++ b/winusb/adb_winusb_endpoint_object.cpp
+@@ -51,7 +51,7 @@
+   // returns, threads using this object won't be using
+   // parent_winusb_interface()->winusb_handle(), so it can then be safely
+   // released.
+-  lock_.Lock();
++  lock_.lock();
+   if (!is_closing_) {
+     // Set flag to prevent new I/Os from starting up.
+     is_closing_ = true;
+@@ -61,7 +61,7 @@
+   // repeatedly because pending_ios_ is incremented before the IO has actually
+   // started, and abort (probably) only works if the IO has been started.
+   while (pending_io_count_ > 0) {
+-    lock_.Unlock();
++    lock_.unlock();
+ 
+     // It has been noticed that on Windows 7, if you only call
+     // WinUsb_AbortPipe(), without first calling WinUsb_ResetPipe(), the call
+@@ -75,7 +75,7 @@
+       // else we might hang forever waiting for the IOs to abort. In this
+       // situation it is preferable to risk a race condition (which may or may
+       // not crash) and just break now.
+-      lock_.Lock();
++      lock_.lock();
+       break;
+     }
+ 
+@@ -85,10 +85,10 @@
+     // doesn't really matter since this is an uncommon corner-case.
+     Sleep(16);  // 16 ms, old default OS scheduler granularity
+ 
+-    lock_.Lock();
+-  }
+-
+-  lock_.Unlock();
++    lock_.lock();
++  }
++
++  lock_.unlock();
+ 
+   return AdbEndpointObject::CloseHandle();
+ }
+@@ -104,7 +104,7 @@
+   // CommonSyncReadWrite(). This is not yet implemented because there are no
+   // callers to Adb{Read,Write}EndpointAsync() in AOSP, and hence no testing.
+   if (!SetTimeout(time_out))
+-    return false;
++    return nullptr;
+ 
+   // Create completion i/o object
+   AdbIOCompletion* adb_io_completion = NULL;
+@@ -162,9 +162,9 @@
+                                                   ULONG bytes_to_transfer,
+                                                   ULONG* bytes_transferred,
+                                                   ULONG time_out) {
+-  lock_.Lock();
++  lock_.lock();
+   if (is_closing_) {
+-    lock_.Unlock();
++    lock_.unlock();
+     // AdbCloseHandle() is in progress, so don't start up any new IOs.
+     SetLastError(ERROR_HANDLES_CLOSED);
+     return false;
+@@ -173,7 +173,7 @@
+     // prevent CloseHandle() from returning until our IO completes or it aborts
+     // our IO.
+     ++pending_io_count_;
+-    lock_.Unlock();
++    lock_.unlock();
+   }
+ 
+   // Because we've incremented pending_ios_, do the matching decrement when this
+--- a/winusb/adb_winusb_endpoint_object.h
++++ b/winusb/adb_winusb_endpoint_object.h
+@@ -169,10 +169,10 @@
+      DecrementPendingIO(AdbWinUsbEndpointObject* endpoint)
+        : endpoint_(endpoint) {}
+      ~DecrementPendingIO() {
+-       endpoint_->lock_.Lock();
++       endpoint_->lock_.lock();
+        ATLASSERT(endpoint_->pending_io_count_ > 0);
+        --(endpoint_->pending_io_count_);
+-       endpoint_->lock_.Unlock();
++       endpoint_->lock_.unlock();
+      }
+    private:
+      AdbWinUsbEndpointObject* endpoint_;
+@@ -180,7 +180,7 @@
+ 
+  protected:
+   /// Protects is_closing_ and pending_io_count_.
+-  CComAutoCriticalSection lock_;
++  std::recursive_mutex lock_;
+ 
+   /// Once set, prevents new IOs from starting up.
+   bool is_closing_;
+--- a/winusb/adb_winusb_interface.cpp
++++ b/winusb/adb_winusb_interface.cpp
+@@ -69,7 +69,7 @@
+   // Cache current interface number that will be used in
+   // WinUsb_Xxx calls performed on this interface.
+   if (!WinUsb_GetCurrentAlternateSetting(winusb_handle(), &interface_number_))
+-    return false;
++    return nullptr;
+ 
+   // Cache interface properties
+   unsigned long bytes_written;
+@@ -78,7 +78,7 @@
+   if (!WinUsb_GetDescriptor(winusb_handle(), USB_DEVICE_DESCRIPTOR_TYPE, 0, 0,
+                             reinterpret_cast<PUCHAR>(&usb_device_descriptor_),
+                             sizeof(usb_device_descriptor_), &bytes_written)) {
+-    return false;
++    return nullptr;
+   }
+ 
+   // Cache USB configuration descriptor
+@@ -86,13 +86,13 @@
+                             0, 0,
+                             reinterpret_cast<PUCHAR>(&usb_config_descriptor_),
+                             sizeof(usb_config_descriptor_), &bytes_written)) {
+-    return false;
++    return nullptr;
+   }
+ 
+   // Cache USB interface descriptor
+   if (!WinUsb_QueryInterfaceSettings(winusb_handle(), interface_number(),
+                                      &usb_interface_descriptor_)) {
+-    return false;
++    return nullptr;
+   }
+ 
+   // Save indexes and IDs for bulk read / write endpoints. We will use them to
+@@ -104,7 +104,7 @@
+     WINUSB_PIPE_INFORMATION pipe_info;
+     if (!WinUsb_QueryPipe(winusb_handle(), interface_number(), endpoint,
+                           &pipe_info)) {
+-      return false;
++      return nullptr;
+     }
+ 
+     if (UsbdPipeTypeBulk == pipe_info.PipeType) {
+@@ -309,7 +309,7 @@
+     endpoint_index = def_write_endpoint_;
+   } else {
+     SetLastError(ERROR_INVALID_PARAMETER);
+-    return false;
++    return nullptr;
+   }
+ 
+   return OpenEndpoint(endpoint_id, endpoint_index);
+@@ -319,7 +319,7 @@
+                                                     UCHAR endpoint_index) {
+   if (!IsOpened()) {
+     SetLastError(ERROR_INVALID_HANDLE);
+-    return false;
++    return nullptr;
+   }
+ 
+   AdbEndpointObject* adb_endpoint = NULL;
+--- a/winusb/stdafx.h
++++ b/winusb/stdafx.h
+@@ -63,7 +63,9 @@
+ #include <windows.h>
+ #pragma warning(disable: 4702)
+ #pragma warning(disable: 4201)
+-#include <atlbase.h>
++#include <cassert>
++#include <mutex>
++#define ATLASSERT assert
+ #include <winioctl.h>
+ #include <setupapi.h>
+ #include <vector>
+@@ -73,6 +75,6 @@
+ #pragma warning(disable: 4200)
+ #include <winusb.h>
+ 
+-#include "resource.h"
++#include "Resource.h"
+ 
+-using namespace ATL;
++

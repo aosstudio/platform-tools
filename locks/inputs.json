@@ -28,6 +28,17 @@
       "strip": 0,
       "url": "https://android.googlesource.com/platform/dalvik/+archive/5013071e756f89aa2cea97b437af12aacb8d4485/tools/hprof-conv.tar.gz"
     },
+    "development_windows_usb.tar.gz": {
+      "license": "Apache-2.0",
+      "path": "development/host/windows/usb",
+      "sha256": "c712b6a10b764d8a201b9d0f5eca80981973dad5536cfc998bf38b9da884d075",
+      "strip": 0,
+      "hosts": [
+        "x86_64-windows",
+        "aarch64-windows"
+      ],
+      "url": "https://android.googlesource.com/platform/development/+archive/4dafd114fab3c3d9543a5aff0ad097f479915176/host/windows/usb.tar.gz"
+    },
     "development_tools_etc1tool.tar.gz": {
       "license": "Apache-2.0",
       "path": "development/tools/etc1tool",
@@ -687,7 +698,9 @@
       "license": "libpng-2.0",
       "hosts": [
         "aarch64-macos",
-        "x86_64-macos"
+        "x86_64-macos",
+        "x86_64-windows",
+        "aarch64-windows"
       ]
     },
     "aosstudio-jdk-21.0.13.1-2-aarch64-macos.tar.gz": {
@@ -741,6 +754,129 @@
       "hosts": [
         "aarch64-macos",
         "x86_64-macos"
+      ]
+    },
+    "aosstudio-jdk-21.0.13.1-2-x86_64-windows.tar.gz": {
+      "url": "https://github.com/aosstudio/jdk/releases/download/latest/aosstudio-jdk-21.0.13.1-2-x86_64-windows.tar.gz",
+      "sha256": "c133bfda20fc64741e68fb74624b7d2beadb9d74577282aa1880caa190ae8727",
+      "license": "GPL-2.0-only WITH Classpath-exception-2.0",
+      "hosts": [
+        "x86_64-windows"
+      ]
+    },
+    "go1.25.4.windows-amd64.zip": {
+      "url": "https://go.dev/dl/go1.25.4.windows-amd64.zip",
+      "sha256": "6dad204d42719795f22067553b2b042c0e710b32c5a00f6c67892865167fdfd0",
+      "license": "BSD-3-Clause",
+      "hosts": [
+        "x86_64-windows"
+      ]
+    },
+    "mingw-w64-clang-x86_64-icu-78.3-4-any.pkg.tar.zst": {
+      "url": "https://mirror.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-icu-78.3-4-any.pkg.tar.zst",
+      "sha256": "5ad1328ee46d205ac21bd099bac26844c4818d398fa22ad7c5676ace0b1625b0",
+      "license": "Unicode-3.0 and bundled notices",
+      "hosts": [
+        "x86_64-windows"
+      ]
+    },
+    "cargo-1.93.0-x86_64-pc-windows-gnullvm.tar.xz": {
+      "url": "https://static.rust-lang.org/dist/2026-01-22/cargo-1.93.0-x86_64-pc-windows-gnullvm.tar.xz",
+      "sha256": "f19766837559f90476508140cb95cc708220012ec00a854fa9f99187b1f246b6",
+      "license": "MIT OR Apache-2.0",
+      "hosts": [
+        "x86_64-windows"
+      ]
+    },
+    "rustc-1.93.0-x86_64-pc-windows-gnullvm.tar.xz": {
+      "url": "https://static.rust-lang.org/dist/2026-01-22/rustc-1.93.0-x86_64-pc-windows-gnullvm.tar.xz",
+      "sha256": "0cdaa8de66f5ce21d1ea73917efc5c64f408bda49f678ddde19465ced9d5ec63",
+      "license": "MIT OR Apache-2.0",
+      "hosts": [
+        "x86_64-windows"
+      ]
+    },
+    "rust-std-1.93.0-x86_64-pc-windows-gnullvm.tar.xz": {
+      "url": "https://static.rust-lang.org/dist/2026-01-22/rust-std-1.93.0-x86_64-pc-windows-gnullvm.tar.xz",
+      "sha256": "ef6cf0977bc5aa4bbd594afb9df4ba76fdd4f0fc5685cddbefff49ceed202a91",
+      "license": "MIT OR Apache-2.0",
+      "hosts": [
+        "x86_64-windows"
+      ]
+    },
+    "aosstudio-jdk-21.0.13.1-2-aarch64-windows.tar.gz": {
+      "url": "https://github.com/aosstudio/jdk/releases/download/latest/aosstudio-jdk-21.0.13.1-2-aarch64-windows.tar.gz",
+      "sha256": "86bf3a16ec536823198a32ed1b220241f8502d68056d08c04249b51f49e72621",
+      "license": "GPL-2.0-only WITH Classpath-exception-2.0",
+      "hosts": [
+        "aarch64-windows"
+      ]
+    },
+    "go1.25.4.windows-arm64.zip": {
+      "url": "https://go.dev/dl/go1.25.4.windows-arm64.zip",
+      "sha256": "138aa10a6808b4cff8657478be14772a05335bc8d7e51955e7a6d9ac335af3e4",
+      "license": "BSD-3-Clause",
+      "hosts": [
+        "aarch64-windows"
+      ]
+    },
+    "mingw-w64-clang-aarch64-icu-78.3-4-any.pkg.tar.zst": {
+      "url": "https://mirror.msys2.org/mingw/clangarm64/mingw-w64-clang-aarch64-icu-78.3-4-any.pkg.tar.zst",
+      "sha256": "6e83c08f0c13c3d0215c1061899b003d47f8ee82c258d5f1fa4700ca215845a6",
+      "license": "Unicode-3.0 and bundled notices",
+      "hosts": [
+        "aarch64-windows"
+      ]
+    },
+    "cargo-1.93.0-aarch64-pc-windows-gnullvm.tar.xz": {
+      "url": "https://static.rust-lang.org/dist/2026-01-22/cargo-1.93.0-aarch64-pc-windows-gnullvm.tar.xz",
+      "sha256": "387832b989c8eb96c9ebd66402a87962167633bc6d91a49ffb8c7903c45f3476",
+      "license": "MIT OR Apache-2.0",
+      "hosts": [
+        "aarch64-windows"
+      ]
+    },
+    "rustc-1.93.0-aarch64-pc-windows-gnullvm.tar.xz": {
+      "url": "https://static.rust-lang.org/dist/2026-01-22/rustc-1.93.0-aarch64-pc-windows-gnullvm.tar.xz",
+      "sha256": "d3bc0cdaf157e20b1f23e510b5e3c4c6e9117d08f5284c04dee60aecff1bc851",
+      "license": "MIT OR Apache-2.0",
+      "hosts": [
+        "aarch64-windows"
+      ]
+    },
+    "rust-std-1.93.0-aarch64-pc-windows-gnullvm.tar.xz": {
+      "url": "https://static.rust-lang.org/dist/2026-01-22/rust-std-1.93.0-aarch64-pc-windows-gnullvm.tar.xz",
+      "sha256": "9a270d50eaaacc7cb1925565a8b65ff831686aa1592b7034bb9848d7f2a9738d",
+      "license": "MIT OR Apache-2.0",
+      "hosts": [
+        "aarch64-windows"
+      ]
+    },
+    "protoc-4.33.5-windows-x86_64.exe": {
+      "url": "https://repo.maven.apache.org/maven2/com/google/protobuf/protoc/4.33.5/protoc-4.33.5-windows-x86_64.exe",
+      "sha256": "2f284bc735f1ae475dee1a9d205d896d23de761cef4b70ef8d3ed9ea99ba0f6f",
+      "license": "BSD-3-Clause",
+      "hosts": [
+        "x86_64-windows",
+        "aarch64-windows"
+      ]
+    },
+    "zlib-1.4.tar.gz": {
+      "url": "https://codeload.github.com/madler/zlib/tar.gz/refs/tags/v1.4",
+      "sha256": "4331355048e286908260fdbeaa0b8cf75ceaf2907c75855a093a6487c7032aaa",
+      "license": "Zlib",
+      "hosts": [
+        "x86_64-windows",
+        "aarch64-windows"
+      ]
+    },
+    "libexpat-R_2_11_0.tar.gz": {
+      "url": "https://codeload.github.com/libexpat/libexpat/tar.gz/refs/tags/R_2_11_0",
+      "sha256": "4b85df712560046e50a272887c0d558ad0c58528dd49fd40cae3630993d4e813",
+      "license": "MIT",
+      "hosts": [
+        "x86_64-windows",
+        "aarch64-windows"
       ]
     }
   },

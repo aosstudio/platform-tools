@@ -10,7 +10,9 @@ AOSStudio Platform Tools provides source-built device and filesystem utilities, 
 - `aarch64-linux-musl`
 - `aarch64-macos`
 - `x86_64-macos`
+- `x86_64-windows`
+- `aarch64-windows`
 
-The macOS packages support macOS 12 or later. See the [build guide](docs/build.md) for prerequisites and commands.
+The macOS packages support macOS 12 or later. The Windows build targets Windows 10 or later. See the [build guide](docs/build.md) for prerequisites and commands.
 
 The terms in [LICENSE](LICENSE) cover the project build scripts, workflows, and documentation. Upstream tools and dependencies retain their respective licenses and notices.

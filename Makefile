@@ -1,8 +1,8 @@
 PYTHON ?= python3
 BUILD_JOBS ?= 8
 LLVM_ROOT ?= /usr
-HOST_OS ?= $(if $(filter Darwin,$(shell uname -s)),macos,linux)
-HOST_ARCH ?= $(subst arm64,aarch64,$(shell uname -m))
+HOST_OS ?= $(if $(filter Windows_NT,$(OS)),windows,$(if $(filter Darwin,$(shell uname -s)),macos,linux))
+HOST_ARCH ?= $(if $(filter ARM64,$(PROCESSOR_ARCHITECTURE) $(PROCESSOR_ARCHITEW6432)),aarch64,$(subst arm64,aarch64,$(shell uname -m)))
 HOST_LIBC ?= gnu
 
 ifeq ($(HOST_OS),macos)
@@ -19,6 +19,16 @@ MACOSX_DEPLOYMENT_TARGET := 12.0
 BUILD_LOCK := lockf -k out/build.lock
 VERIFY_LOCK := $(BUILD_LOCK)
 export MACOS_ARCH MACOS_XCODE_VERSION MACOS_XCODE_BUILD MACOSX_DEPLOYMENT_TARGET
+else ifeq ($(HOST_OS),windows)
+HOST_TRIPLET := $(HOST_ARCH)-windows
+BUILD_TRIPLET := $(HOST_TRIPLET)
+RUST_TRIPLET := $(HOST_ARCH)-pc-windows-gnullvm
+RUST_HOST_TRIPLET := $(RUST_TRIPLET)
+GO_ARCH := $(if $(filter aarch64,$(HOST_ARCH)),arm64,amd64)
+GO_ASSET := go1.25.4.windows-$(GO_ARCH).zip
+PROTOC_ASSET := protoc-4.33.5-windows-x86_64.exe
+BUILD_LOCK := flock out/build.lock
+VERIFY_LOCK := flock --shared out/build.lock
 else
 HOST_TRIPLET := $(HOST_ARCH)-linux-$(HOST_LIBC)
 BUILD_TRIPLET := $(HOST_TRIPLET)
@@ -56,9 +66,11 @@ endif
 
 generate-resource-flags: out/resource-flags.tar
 
+ifneq ($(HOST_OS),windows)
 out/resource-flags.tar: locks/inputs.json scripts/inputs.py scripts/resource-flags.sh
 	mkdir -p out
 	$(BUILD_LOCK) bash scripts/resource-flags.sh
+endif
 
 build: out/resource-flags.tar
 	mkdir -p out

@@ -28,6 +28,18 @@ gmake build verify HOST_ARCH=x86_64
 
 Both packages target macOS 12. They use the ARM64 editions of the locked JDK, Go and Rust compiler to run build-time commands. The Intel package is cross-compiled from Apple Silicon. Verification checks the architecture and deployment target of the Mach-O files, and runs the Intel smoke checks when Rosetta is available.
 
+## Windows
+
+Build on Windows x64 or ARM64 with LLVM-MinGW 23.1.7, Python 3.13 or newer, CMake and Ninja. Use an MSYS-compatible Bash with GNU Make, flock, patch, tar, unzip and xxd available. On Windows ARM64, the build runs the pinned x64 Protobuf compiler through Windows 11 emulation.
+
+Copy the Debian-generated `resource-flags.tar` into `out/`, then run the commands below. Set `LLVM_ROOT` to the extracted LLVM-MinGW directory.
+
+```sh
+make build verify PYTHON=python LLVM_ROOT=/c/tools/llvm-mingw
+```
+
+The Windows SDK package contains native PE executables and the matching USB DLLs. It targets Windows 10. The F2FS launcher runs the formatter and sparse converter as separate native Windows programs. Verification checks the PE architecture and starts the ADB server on a temporary loopback port.
+
 ## Inputs and packaging
 
 The `fetch` target prepares the locked inputs separately. Downloads, source extraction, intermediate builds and ZIP output use the repository's `out/` directory. Set `BUILD_JOBS` to adjust build parallelism. On Linux, set `LLVM_ROOT` to the `usr` directory of separately extracted libc++ 22, libc++abi 22 and libunwind 22 development packages when those packages are installed outside the system prefix.
@@ -38,10 +50,10 @@ Linux builds target the x86-64 or ARMv8-A baseline. Native and Rust builds remap
 
 The output is `out/dist/aosstudio-platform-tools-37.0.0-<host-triplet>.zip`. Nightly publishes the ZIP under its original filename. Extract it into an SDK root to put the utilities under `platform-tools/`. The ZIP carries upstream notices. The Linux build links libusb dynamically and locates it next to the tools under `lib64/`. The Linux host provides the matching C library and the GNU C++ runtime used by SQLite's ICU dependency. On macOS, ADB uses the Darwin libusb backend bundled in `lib64/`, and SQLite uses the system ICU library.
 
-The F2FS entry points support Fastboot's `-S` mode through two separate programs in `libexec/`. The GPL formatter writes a filesystem image, then AOSP's `img2simg -s` converts its allocated ranges into Android sparse format. The scripts in this repository and the source locations in the input lock provide the build instructions and exact corresponding upstream source for F2FS, e2fsprogs and libusb.
+The F2FS entry points support Fastboot's `-S` mode through two separate programs in `libexec/`. The GPL formatter writes a filesystem image and AOSP's `img2simg` converts it into Android sparse format. On Linux and macOS, the launcher uses `img2simg -s` to scan allocated ranges. The scripts in this repository and the source locations in the input lock provide the build instructions and exact corresponding upstream source for F2FS, e2fsprogs and libusb.
 
 The package verification starts and stops ADB on a fresh local socket, checks Fastboot's version, formats disposable ext4 and F2FS images, checks sparse F2FS output, exercises SQLite Unicode support and converts ETC1 and HPROF samples.
 
 ## GitHub Actions
 
-The manual Build workflow has a checkbox for each ABI. Only `x86_64-linux-gnu` is checked by default. Check `all` to build every ABI. A single Debian x86-64 job generates resource flags for all selected builds. Both macOS builds use `xcode-27`. A successful run on `main` publishes the selected ZIPs to Nightly. [Build workflow](../.github/workflows/build.yml)
+The manual Build workflow has a checkbox for each ABI. Only `x86_64-linux-gnu` is checked by default. Check `all` to build every ABI. A single Debian x86-64 job generates resource flags for all selected builds. Both macOS builds use `xcode-27`. Windows x64 uses `windows-2025-vs2026`, and Windows ARM64 uses `windows-11-vs2026-arm`. A successful run on `main` publishes the selected ZIPs to Nightly. [Build workflow](../.github/workflows/build.yml)
