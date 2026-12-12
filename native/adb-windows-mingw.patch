@@ -1,0 +1,35 @@
+Include the declarations used by ADB and initialize timeval using its field type.
+
+--- a/adb_mdns.cpp
++++ b/adb_mdns.cpp
+@@ -19,6 +19,7 @@
+ #include "adb_mdns.h"
+ 
+ #include <algorithm>
++#include <atomic>
+ #include <set>
+ 
+ #include <android-base/stringprintf.h>
+--- a/fdevent/fdevent.h
++++ b/fdevent/fdevent.h
+@@ -29,6 +29,7 @@
+ #include <optional>
+ #include <set>
+ #include <variant>
++#include <vector>
+ 
+ #include <android-base/thread_annotations.h>
+ #include <android-base/threads.h>
+--- a/client/usb_libusb_hotplug.cpp
++++ b/client/usb_libusb_hotplug.cpp
+@@ -241,7 +241,9 @@
+     // Spawn a thread for handling USB events
+     std::thread([]() {
+         adb_thread_setname("libusb_inhouse_hotplug");
+-        struct timeval timeout{(time_t)libusb_inhouse_hotplug::kScan_rate_s.count(), 0};
++        struct timeval timeout{static_cast<decltype(timeval::tv_sec)>(
++                                       libusb_inhouse_hotplug::kScan_rate_s.count()),
++                               0};
+         while (true) {
+             VLOG(USB) << "libusb thread iteration";
+             libusb_handle_events_timeout_completed(nullptr, &timeout, nullptr);

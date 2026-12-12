@@ -9,6 +9,10 @@ shift 4
 scripts=$(cd -- "$(dirname -- "$0")" && pwd)
 e2fs="$work/e2fs"
 mkdir "$e2fs" "$work/f2fs"
+exe=
+if [[ $HOST_OS == windows ]]; then
+    exe=.exe
+fi
 (
     cd "$e2fs"
     configure_args=()
@@ -17,15 +21,32 @@ mkdir "$e2fs" "$work/f2fs"
         if [[ $HOST_ARCH == x86_64 ]]; then
             configure_args=(--build=aarch64-apple-darwin --host=x86_64-apple-darwin)
         fi
+    elif [[ $HOST_OS == windows ]]; then
+        # Fastboot supplies the packaged config through MKE2FS_CONFIG.
+        # Keep the upstream standalone fallback independent of the MSYS site defaults.
+        export CONFIG_SITE=/dev/null
+        configure_args=("--build=$("$source_dir/external/e2fsprogs/config/config.guess")"
+            "--host=$HOST_ARCH-w64-mingw32" --sysconfdir=/etc)
+        export LDFLAGS="-static -Wl,--no-insert-timestamp"
     fi
     CFLAGS="-O2 $*" "$source_dir/external/e2fsprogs/configure" "${configure_args[@]+"${configure_args[@]}"}" \
         --enable-libblkid --enable-libuuid --disable-nls --disable-uuidd \
         --disable-e2initrd-helper --disable-defrag --disable-fuse2fs
-    "$BUILD_MAKE" -j"$jobs" libs
+    if [[ $HOST_OS == windows ]]; then
+        "$BUILD_MAKE" -j"$jobs" subs
+        for library in et uuid blkid e2p ext2fs support; do
+            "$BUILD_MAKE" -j"$jobs" -C "lib/$library"
+        done
+    else
+        "$BUILD_MAKE" -j"$jobs" libs
+    fi
     "$BUILD_MAKE" -j"$jobs" -C misc mke2fs
 )
-install -m 0755 "$e2fs/misc/mke2fs" "$package/mke2fs"
+install -m 0755 "$e2fs/misc/mke2fs$exe" "$package/mke2fs$exe"
 install -m 0644 "$source_dir/system/extras/ext4_utils/mke2fs.conf" "$package/mke2fs.conf"
+if [[ $HOST_OS == windows ]]; then
+    exit 0
+fi
 
 f2fs="$source_dir/external/f2fs-tools"
 cd "$work/f2fs"

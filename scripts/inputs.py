@@ -84,6 +84,11 @@ def prepare(source: Path | None, *, resource_flags: bool) -> None:
     locked = inputs()
     projects, tools = locked["source"], locked["tool"]
     host = environ.get("HOST_TRIPLET", "x86_64-linux-gnu")
+    projects = {
+        name: entry
+        for name, entry in projects.items()
+        if "hosts" not in entry or host in entry["hosts"]
+    }
     if resource_flags:
         projects = {
             name: projects[name]
