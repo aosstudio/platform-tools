@@ -22,8 +22,11 @@ fi
             configure_args=(--build=aarch64-apple-darwin --host=x86_64-apple-darwin)
         fi
     elif [[ $HOST_OS == windows ]]; then
+        # Fastboot supplies the packaged config through MKE2FS_CONFIG.
+        # Keep the upstream standalone fallback independent of the MSYS site defaults.
+        export CONFIG_SITE=/dev/null
         configure_args=("--build=$("$source_dir/external/e2fsprogs/config/config.guess")"
-            "--host=$HOST_ARCH-w64-mingw32")
+            "--host=$HOST_ARCH-w64-mingw32" --sysconfdir=/etc)
         export LDFLAGS="-static -Wl,--no-insert-timestamp"
     fi
     CFLAGS="-O2 $*" "$source_dir/external/e2fsprogs/configure" "${configure_args[@]+"${configure_args[@]}"}" \

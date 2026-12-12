@@ -205,13 +205,16 @@ elif [[ $HOST_OS == windows ]]; then
     cmake_mdns=$(cygpath -am "$mdns_archive")
     deps="$cmake_work/deps"
     icu="$cmake_work/$WINDOWS_ICU_REPO"
+    # C++ headers contribute the compiler installation path to DWARF.
+    windows_llvm=$(cygpath -am "$llvm")
     native_flags=("-ffile-prefix-map=$cmake_work=/build")
+    windows_debug_flags="-fdebug-prefix-map=\"$windows_llvm=/toolchain\""
     cmake_flags=(
         "-DCMAKE_C_COMPILER:FILEPATH=$(cygpath -am "$CC")"
         "-DCMAKE_CXX_COMPILER:FILEPATH=$(cygpath -am "$CXX")"
         "-DCMAKE_OBJECT_PATH_MAX=180"
-        "-DCMAKE_C_FLAGS=${native_flags[*]}"
-        "-DCMAKE_CXX_FLAGS=${native_flags[*]}"
+        "-DCMAKE_C_FLAGS=${native_flags[*]} $windows_debug_flags"
+        "-DCMAKE_CXX_FLAGS=${native_flags[*]} $windows_debug_flags"
         "-DCMAKE_PREFIX_PATH=$deps;$icu"
         "-DZLIB_LIBRARY=$deps/lib/libzs.a"
         "-DZLIB_INCLUDE_DIR=$deps/include"
