@@ -53,6 +53,7 @@ else
     done
 fi
 grep -Fx "Pkg.Revision=$version" "$bin/source.properties"
+"$python" scripts/check-deployagent.py < "$bin/adb$exe"
 test -s "$bin/licenses/AOSP"
 test -s "$bin/licenses/external-f2fs-tools-COPYING"
 test -s "$bin/licenses/external-libusb-COPYING"

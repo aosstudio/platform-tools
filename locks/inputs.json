@@ -273,32 +273,32 @@
     "aosstudio-aosp-host-tools-bootstrap-17.0.0_r1-x86_64-linux-gnu.tar.gz": {
       "license": "Upstream open-source licenses and notices in the AOSStudio release",
       "sha256": "439743568c9a0a5d2853c038f7a58fc57e5cb955734e8fc9da5be81b0ea7ebdf",
-      "url": "https://github.com/aosstudio/aosp-host-tools/releases/download/latest/aosstudio-aosp-host-tools-bootstrap-17.0.0_r1-x86_64-linux-gnu.tar.gz",
+      "url": "https://github.com/aosstudio/aosp-host-tools/releases/download/v17.0.0_r1-1/aosstudio-aosp-host-tools-bootstrap-17.0.0_r1-x86_64-linux-gnu.tar.gz",
       "scope": "resource-flags"
     },
     "aosstudio-aosp-host-tools-generators-17.0.0_r1-x86_64-linux-gnu.tar.gz": {
       "license": "Upstream open-source licenses and notices in the AOSStudio release",
       "sha256": "167c5212d1063ae7b89c4c93b57d83febe8b9d8ea9f84baa42c8d38e70bad8a8",
-      "url": "https://github.com/aosstudio/aosp-host-tools/releases/download/latest/aosstudio-aosp-host-tools-generators-17.0.0_r1-x86_64-linux-gnu.tar.gz",
+      "url": "https://github.com/aosstudio/aosp-host-tools/releases/download/v17.0.0_r1-1/aosstudio-aosp-host-tools-generators-17.0.0_r1-x86_64-linux-gnu.tar.gz",
       "scope": "resource-flags"
     },
     "aosstudio-aosp-host-tools-java-17.0.0_r1.tar.gz": {
       "license": "Upstream open-source licenses and notices in the AOSStudio release",
       "sha256": "175957c2c9f6a25f04cebb09cf7d6cc7df52a2a0044bc52b8e73edd99850daaa",
-      "url": "https://github.com/aosstudio/aosp-host-tools/releases/download/latest/aosstudio-aosp-host-tools-java-17.0.0_r1.tar.gz"
+      "url": "https://github.com/aosstudio/aosp-host-tools/releases/download/v17.0.0_r1-1/aosstudio-aosp-host-tools-java-17.0.0_r1.tar.gz"
     },
     "aosstudio-jdk-21.0.13.1-2-x86_64-linux-gnu.tar.gz": {
       "license": "GPL-2.0-only WITH Classpath-exception-2.0",
       "sha256": "8f00f0ccd3a0d5fa5374a9de12baf199b119b0228ae1370c38ffb36f0a789333",
-      "url": "https://github.com/aosstudio/jdk/releases/download/latest/aosstudio-jdk-21.0.13.1-2-x86_64-linux-gnu.tar.gz",
+      "url": "https://github.com/aosstudio/jdk/releases/download/v21.0.13.1%2B2-1/aosstudio-jdk-21.0.13.1-2-x86_64-linux-gnu.tar.gz",
       "hosts": [
         "x86_64-linux-gnu"
       ]
     },
     "aosstudio-r8-9.5.29-agp.jar": {
       "license": "BSD-3-Clause and bundled upstream notices",
-      "sha256": "03608b142ec38201c1f707ce99a65f80e0c529013d4b2381b6d5e393ceb69114",
-      "url": "https://github.com/aosstudio/r8/releases/download/latest/aosstudio-r8-9.5.29-agp.jar"
+      "sha256": "9962b9e2f54f5cb81c655de0f5c37b0343b9ef53278c69e8e5e112090d077d74",
+      "url": "https://github.com/aosstudio/r8/releases/download/v9.5.29-1/aosstudio-r8-9.5.29-agp.jar"
     },
     "autocfg-1.5.0.crate": {
       "license": "Apache-2.0 OR MIT",
@@ -588,7 +588,7 @@
       ]
     },
     "aosstudio-jdk-21.0.13.1-2-x86_64-linux-musl.tar.gz": {
-      "url": "https://github.com/aosstudio/jdk/releases/download/latest/aosstudio-jdk-21.0.13.1-2-x86_64-linux-musl.tar.gz",
+      "url": "https://github.com/aosstudio/jdk/releases/download/v21.0.13.1%2B2-1/aosstudio-jdk-21.0.13.1-2-x86_64-linux-musl.tar.gz",
       "sha256": "648aed362b90889a60f52c9d33fbd2605d8d3eeaf931445bc3a53698aaa76f1c",
       "license": "GPL-2.0-only WITH Classpath-exception-2.0",
       "hosts": [
@@ -596,7 +596,7 @@
       ]
     },
     "aosstudio-jdk-21.0.13.1-2-aarch64-linux-gnu.tar.gz": {
-      "url": "https://github.com/aosstudio/jdk/releases/download/latest/aosstudio-jdk-21.0.13.1-2-aarch64-linux-gnu.tar.gz",
+      "url": "https://github.com/aosstudio/jdk/releases/download/v21.0.13.1%2B2-1/aosstudio-jdk-21.0.13.1-2-aarch64-linux-gnu.tar.gz",
       "sha256": "3c3ad40acfc012b0d4ca32ab8701611b3413d741f557359e0f35db6f7de31674",
       "license": "GPL-2.0-only WITH Classpath-exception-2.0",
       "hosts": [
@@ -604,7 +604,7 @@
       ]
     },
     "aosstudio-jdk-21.0.13.1-2-aarch64-linux-musl.tar.gz": {
-      "url": "https://github.com/aosstudio/jdk/releases/download/latest/aosstudio-jdk-21.0.13.1-2-aarch64-linux-musl.tar.gz",
+      "url": "https://github.com/aosstudio/jdk/releases/download/v21.0.13.1%2B2-1/aosstudio-jdk-21.0.13.1-2-aarch64-linux-musl.tar.gz",
       "sha256": "5100c0b332d43f4543383872d1bcd73fc8b0df9acfac2e50842bde85b5f90e77",
       "license": "GPL-2.0-only WITH Classpath-exception-2.0",
       "hosts": [
@@ -704,7 +704,7 @@
       ]
     },
     "aosstudio-jdk-21.0.13.1-2-aarch64-macos.tar.gz": {
-      "url": "https://github.com/aosstudio/jdk/releases/download/latest/aosstudio-jdk-21.0.13.1-2-aarch64-macos.tar.gz",
+      "url": "https://github.com/aosstudio/jdk/releases/download/v21.0.13.1%2B2-1/aosstudio-jdk-21.0.13.1-2-aarch64-macos.tar.gz",
       "sha256": "6bd79bb074ca98f9acaa8ce28e236ab238d03141b0bfceaa24954ebe12a3c00a",
       "license": "GPL-2.0-only WITH Classpath-exception-2.0",
       "hosts": [
@@ -757,7 +757,7 @@
       ]
     },
     "aosstudio-jdk-21.0.13.1-2-x86_64-windows.tar.gz": {
-      "url": "https://github.com/aosstudio/jdk/releases/download/latest/aosstudio-jdk-21.0.13.1-2-x86_64-windows.tar.gz",
+      "url": "https://github.com/aosstudio/jdk/releases/download/v21.0.13.1%2B2-1/aosstudio-jdk-21.0.13.1-2-x86_64-windows.tar.gz",
       "sha256": "c133bfda20fc64741e68fb74624b7d2beadb9d74577282aa1880caa190ae8727",
       "license": "GPL-2.0-only WITH Classpath-exception-2.0",
       "hosts": [
@@ -805,7 +805,7 @@
       ]
     },
     "aosstudio-jdk-21.0.13.1-2-aarch64-windows.tar.gz": {
-      "url": "https://github.com/aosstudio/jdk/releases/download/latest/aosstudio-jdk-21.0.13.1-2-aarch64-windows.tar.gz",
+      "url": "https://github.com/aosstudio/jdk/releases/download/v21.0.13.1%2B2-1/aosstudio-jdk-21.0.13.1-2-aarch64-windows.tar.gz",
       "sha256": "86bf3a16ec536823198a32ed1b220241f8502d68056d08c04249b51f49e72621",
       "license": "GPL-2.0-only WITH Classpath-exception-2.0",
       "hosts": [
