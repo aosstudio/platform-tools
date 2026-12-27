@@ -238,7 +238,7 @@ else
     cmake_flags=(
         "-DCMAKE_C_FLAGS=${native_flags[*]}"
         "-DCMAKE_CXX_FLAGS=${native_flags[*]} -stdlib=libc++ -nostdinc++ -isystem \"$cpp_headers\""
-        "-DCMAKE_EXE_LINKER_FLAGS=-L\"$work/runtime\" -static-libstdc++"
+        "-DCMAKE_EXE_LINKER_FLAGS=-L\"$work/runtime\" -static-libstdc++ -static-libgcc"
     )
 fi
 cmake -S native -B "$work/native" -G Ninja \
@@ -284,10 +284,11 @@ elif [[ $HOST_OS == windows ]]; then
     llvm_root=$(cd -- "$(dirname -- "$CC")/.." && pwd)
     install -m 0644 "$llvm_root/LICENSE.TXT" "$licenses/llvm-mingw"
 elif [[ $HOST_LIBC == gnu ]]; then
+    install -m 0644 /usr/share/common-licenses/GPL-3 "$licenses/"
     for library in libc++-22-dev libc++abi-22-dev libunwind-22-dev; do
         install -m 0644 "$llvm/share/doc/$library/copyright" "$licenses/$library"
     done
-    for library in zlib1g-dev libexpat1-dev libpng-dev libicu-dev; do
+    for library in libgcc-s1 zlib1g-dev libexpat1-dev libpng-dev libicu-dev; do
         install -m 0644 "/usr/share/doc/$library/copyright" "$licenses/$library"
     done
 else
