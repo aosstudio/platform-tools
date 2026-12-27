@@ -45,12 +45,11 @@ if [[ $HOST_OS == windows ]]; then
 elif [[ $HOST_OS == macos ]]; then
     bash "$root/build-common/scripts/check-macho.sh" "$MACOS_ARCH" "$MACOSX_DEPLOYMENT_TARGET" \
         "$bin"/{adb,fastboot,mke2fs,sqlite3,etc1tool,hprof-conv,libexec/{img2simg,make_f2fs,make_f2fs_casefold},lib64/libusb-1.0.0.dylib}
-elif [[ $HOST_ARCH == x86_64 ]]; then
-    bash "$root/build-common/scripts/check-x86-64-baseline.sh" "$bin"
 else
-    for command in adb fastboot mke2fs sqlite3 etc1tool hprof-conv libexec/{img2simg,make_f2fs,make_f2fs_casefold}; do
-        readelf --file-header "$bin/$command" | grep -E 'Machine:[[:space:]]+AArch64$' >/dev/null
-    done
+    if [[ $HOST_ARCH == x86_64 ]]; then
+        bash "$root/build-common/scripts/check-x86-64-baseline.sh" "$bin"
+    fi
+    "$python" -m build_common.elf "$HOST_TRIPLET" "$bin" "$bin"/{adb,fastboot,mke2fs,sqlite3,etc1tool,hprof-conv,libexec/{img2simg,make_f2fs,make_f2fs_casefold},lib64/libusb-1.0.so.0}
 fi
 grep -Fx "Pkg.Revision=$version" "$bin/source.properties"
 "$python" scripts/check-deployagent.py < "$bin/adb$exe"
